@@ -8,7 +8,10 @@ import {
   isAllowedEtsyUrl,
   isAllowedMediaUrl,
   isKaraftShareSaveUrl,
+  DEFAULT_REQUEST_BUDGET,
   MIN_RETRY_BACKOFF_MS,
+  recoverCatalog,
+  resolveRequestBudget,
   runSync,
   validateSyncSnapshot,
 } from './sync-etsy.mjs';
@@ -1432,5 +1435,390 @@ describe('T-007b round 2 swap recovery and validation', () => {
       ).rejects.toThrow(/visible characters|failed validation/i);
       await expectLiveCatalogUnchanged(live.snapshotPath, live.mediaPath, live.snapshotText);
     }
+  });
+});
+
+describe('T-007c rate safety and recovery', () => {
+  it('SH-01: waits for the larger of Retry-After and the exponential fallback', async () => {
+    const listing = makeListing();
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    const sleep = vi.fn(async () => undefined);
+    await runMockedSync(
+      repoRoot,
+      { discovered: [listing], batch: [listing], retryAfterOnce: '5' },
+      { sleep },
+    );
+    expect(sleep).toHaveBeenCalledWith(5000);
+  });
+
+  it('SH-01: aborts without writing when Retry-After asks for more than 60 seconds', async () => {
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    const live = await seedLiveCatalog(repoRoot);
+    const sleep = vi.fn(async () => undefined);
+    await expect(
+      runSync({
+        repoRoot,
+        env: env(),
+        fetchImpl: async (input, init) => {
+          if (String(input).startsWith('https://openapi.etsy.com/') && !apiHeadersOk(init)) {
+            throw new Error('missing x-api-key');
+          }
+          return jsonResponse({ error: 'rate limited' }, 429, { 'retry-after': '90' });
+        },
+        sleep,
+        log: () => undefined,
+      }),
+    ).rejects.toThrow(/Retry-After of 90000 ms exceeds/);
+    expect(sleep).not.toHaveBeenCalled();
+    await expectLiveCatalogUnchanged(live.snapshotPath, live.mediaPath, live.snapshotText);
+  });
+
+  it('SH-02: aborts without writing when the per-run request budget is exhausted', async () => {
+    const listing = makeListing({ listing_id: 9000000101 });
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    const live = await seedLiveCatalog(repoRoot);
+    let requests = 0;
+    await expect(
+      runSync({
+        repoRoot,
+        env: env(),
+        requestBudget: 1,
+        fetchImpl: async (input, init) => {
+          requests += 1;
+          const url = String(input);
+          if (url.startsWith('https://openapi.etsy.com/') && !apiHeadersOk(init)) {
+            throw new Error('missing x-api-key');
+          }
+          if (url.includes('/listings/active')) {
+            return jsonResponse({ count: 1, results: [listing] });
+          }
+          throw new Error(`Unexpected ${url}`);
+        },
+        sleep: async () => undefined,
+        log: () => undefined,
+      }),
+    ).rejects.toThrow(/Request budget of 1 exhausted/);
+    expect(requests).toBe(1);
+    await expectLiveCatalogUnchanged(live.snapshotPath, live.mediaPath, live.snapshotText);
+  });
+
+  it('writes the swap journal atomically and recovers from a corrupt journal with --recover', async () => {
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    const live = await seedLiveCatalog(repoRoot);
+    await mkdir(path.join(repoRoot, 'data/etsy'), { recursive: true });
+    await writeFile(path.join(repoRoot, 'data/etsy/swap-journal.json'), '{not-json', 'utf8');
+    await rename(live.snapshotPath, `${live.snapshotPath}.bak`);
+
+    await expect(
+      runSync({
+        repoRoot,
+        env: env(),
+        fetchImpl: async () => jsonResponse({ error: 'unavailable' }, 500),
+        sleep: async () => undefined,
+        log: () => undefined,
+      }),
+    ).rejects.toThrow(/Swap journal .* unreadable.*--recover/);
+    expect(existsSync(live.snapshotPath)).toBe(false);
+    expect(existsSync(`${live.snapshotPath}.bak`)).toBe(true);
+
+    const logs: string[] = [];
+    await recoverCatalog({
+      repoRoot,
+      log: (message) => logs.push(message),
+    });
+    expect(logs.join('\n')).toContain('swap journal: unreadable');
+    expect(await readFile(live.snapshotPath, 'utf8')).toBe(live.snapshotText);
+    expect(existsSync(path.join(repoRoot, 'data/etsy/swap-journal.json'))).toBe(false);
+
+    const listing = makeListing({ listing_id: 9000000101 });
+    const { result } = await runMockedSync(repoRoot, {
+      discovered: [listing],
+      batch: [listing],
+    });
+    expect(result.wrote).toBe(true);
+  });
+
+  it('dry-run never recovers, moves or deletes files', async () => {
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    const live = await seedLiveCatalog(repoRoot);
+    await rename(live.snapshotPath, `${live.snapshotPath}.bak`);
+    const listing = makeListing({ listing_id: 9000000101 });
+    const logs: string[] = [];
+
+    await expect(
+      runMockedSync(
+        repoRoot,
+        { discovered: [listing], batch: [listing] },
+        { dryRun: true, bootstrap: false, log: (message) => logs.push(message) },
+      ),
+    ).rejects.toThrow(/Previous snapshot is missing/);
+
+    expect(existsSync(live.snapshotPath)).toBe(false);
+    expect(existsSync(`${live.snapshotPath}.bak`)).toBe(true);
+    expect(await readFile(`${live.snapshotPath}.bak`, 'utf8')).toBe(live.snapshotText);
+    expect(Buffer.compare(await readFile(live.mediaPath), PREVIOUS_MEDIA_BYTES)).toBe(0);
+    expect(logs.join('\n')).toContain('Dry run: recovery, staging cleanup and snapshot writes are skipped.');
+  });
+
+  it('does not treat a missing snapshot with only data/media present as a clean first run', async () => {
+    const listing = makeListing({ listing_id: 9000000101 });
+    const repoRoot = await makeRepo();
+    await mkdir(path.join(repoRoot, 'data/media'), { recursive: true });
+    await writeFile(path.join(repoRoot, 'data/media', PREVIOUS_MEDIA_NAME), PREVIOUS_MEDIA_BYTES);
+
+    await expect(
+      runMockedSync(repoRoot, { discovered: [listing], batch: [listing] }, { bootstrap: false }),
+    ).rejects.toThrow(/media directory/);
+    expect(existsSync(path.join(repoRoot, 'data/etsy/snapshot.json'))).toBe(false);
+    expect(Buffer.compare(
+      await readFile(path.join(repoRoot, 'data/media', PREVIOUS_MEDIA_NAME)),
+      PREVIOUS_MEDIA_BYTES,
+    )).toBe(0);
+  });
+
+  it('skips re-downloading media when the recorded URL is unchanged', async () => {
+    const listing = makeListing({ listing_id: 9000000101 });
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    await runMockedSync(repoRoot, { discovered: [listing], batch: [listing] });
+
+    let mediaRequests = 0;
+    const { result } = await runSync({
+      repoRoot,
+      env: env(),
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        if (url.startsWith('https://openapi.etsy.com/') && !apiHeadersOk(init)) {
+          throw new Error('missing x-api-key');
+        }
+        if (url.includes('/listings/active')) {
+          return jsonResponse({ count: 1, results: [listing] });
+        }
+        if (url.includes('/listings/batch')) {
+          return jsonResponse({ count: 1, results: [listing] });
+        }
+        if (url.startsWith('https://i.etsystatic.com/')) {
+          mediaRequests += 1;
+          return mediaResponse();
+        }
+        throw new Error(`Unexpected ${url}`);
+      },
+      sleep: async () => undefined,
+      log: () => undefined,
+      now: () => new Date('2026-12-30T13:00:00.000Z'),
+    }).then((syncResult) => ({ result: syncResult }));
+
+    expect(mediaRequests).toBe(0);
+    expect(result.wrote).toBe(true);
+    expect(existsSync(path.join(repoRoot, 'data/media/9100000101.png'))).toBe(true);
+    const snapshot = JSON.parse(
+      await readFile(path.join(repoRoot, 'data/etsy/snapshot.json'), 'utf8'),
+    ) as { listings: Array<{ images: Array<{ sha256?: string; byte_size?: number }> }> };
+    expect(snapshot.listings[0]?.images[0]?.sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(snapshot.listings[0]?.images[0]?.byte_size).toBe(PNG_BYTES.length);
+  });
+
+  it.each([
+    ['corrupt content', async (mediaPath: string) => writeFile(mediaPath, 'CORRUPT')],
+    ['an empty file', async (mediaPath: string) => writeFile(mediaPath, '')],
+    [
+      'a directory at the path',
+      async (mediaPath: string) => {
+        await rm(mediaPath, { force: true });
+        await mkdir(mediaPath);
+      },
+    ],
+  ])('re-downloads media when the cached file is %s', async (_label, tamper) => {
+    const listing = makeListing({ listing_id: 9000000101 });
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    await runMockedSync(repoRoot, { discovered: [listing], batch: [listing] });
+    const mediaPath = path.join(repoRoot, 'data/media/9100000101.png');
+    await tamper(mediaPath);
+
+    let mediaRequests = 0;
+    const result = await runSync({
+      repoRoot,
+      env: env(),
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        if (url.startsWith('https://openapi.etsy.com/') && !apiHeadersOk(init)) {
+          throw new Error('missing x-api-key');
+        }
+        if (url.includes('/listings/active')) {
+          return jsonResponse({ count: 1, results: [listing] });
+        }
+        if (url.includes('/listings/batch')) {
+          return jsonResponse({ count: 1, results: [listing] });
+        }
+        if (url.startsWith('https://i.etsystatic.com/')) {
+          mediaRequests += 1;
+          return mediaResponse();
+        }
+        throw new Error(`Unexpected ${url}`);
+      },
+      sleep: async () => undefined,
+      log: () => undefined,
+      now: () => new Date('2026-12-30T13:00:00.000Z'),
+    });
+
+    expect(mediaRequests).toBe(1);
+    expect(result.wrote).toBe(true);
+    expect(Buffer.compare(await readFile(mediaPath), PNG_BYTES)).toBe(0);
+  });
+
+  it('keeps --recover --dry-run inspect-only', async () => {
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    const live = await seedLiveCatalog(repoRoot);
+    await rename(live.snapshotPath, `${live.snapshotPath}.bak`);
+    const logs: string[] = [];
+
+    await recoverCatalog({
+      repoRoot,
+      dryRun: true,
+      log: (message) => logs.push(message),
+    });
+
+    expect(existsSync(live.snapshotPath)).toBe(false);
+    expect(await readFile(`${live.snapshotPath}.bak`, 'utf8')).toBe(live.snapshotText);
+    expect(logs.join('\n')).toContain('Dry run: recovery inspection only; no files were changed.');
+  });
+
+  it('clamps the request budget to 1..1000 and treats an empty value as 500', async () => {
+    expect(resolveRequestBudget(undefined, '')).toBe(DEFAULT_REQUEST_BUDGET);
+    expect(resolveRequestBudget(undefined, '500')).toBe(500);
+    expect(() => resolveRequestBudget(undefined, '0')).toThrow(/1 to 1000/);
+    expect(() => resolveRequestBudget(undefined, '1001')).toThrow(/1 to 1000/);
+    expect(() => resolveRequestBudget(undefined, '1000000000')).toThrow(/1 to 1000/);
+  });
+
+  it('waits for a Retry-After HTTP date', async () => {
+    const listing = makeListing();
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    const sleep = vi.fn(async () => undefined);
+    const retryAt = new Date(Date.now() + 5000).toUTCString();
+    let served429 = false;
+    await runSync({
+      repoRoot,
+      env: env(),
+      bootstrap: true,
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        if (url.startsWith('https://openapi.etsy.com/') && !apiHeadersOk(init)) {
+          throw new Error('missing x-api-key');
+        }
+        if (!served429) {
+          served429 = true;
+          return jsonResponse({ error: 'rate limited' }, 429, { 'retry-after': retryAt });
+        }
+        if (url.includes('/listings/active')) {
+          return jsonResponse({ count: 1, results: [listing] });
+        }
+        if (url.includes('/listings/batch')) {
+          return jsonResponse({ count: 1, results: [listing] });
+        }
+        if (url.startsWith('https://i.etsystatic.com/')) {
+          return mediaResponse();
+        }
+        throw new Error(`Unexpected ${url}`);
+      },
+      sleep,
+      log: () => undefined,
+    });
+    expect(sleep).toHaveBeenCalled();
+    const waited = Number(sleep.mock.calls.at(0)?.at(0) ?? 0);
+    expect(waited).toBeGreaterThanOrEqual(1000);
+    expect(waited).toBeLessThanOrEqual(6000);
+  });
+
+  it('retries a 429 on a media request', async () => {
+    const listing = makeListing({ listing_id: 9000000101 });
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    const sleep = vi.fn(async () => undefined);
+    let mediaAttempts = 0;
+    const result = await runSync({
+      repoRoot,
+      env: env(),
+      bootstrap: true,
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        if (url.startsWith('https://openapi.etsy.com/') && !apiHeadersOk(init)) {
+          throw new Error('missing x-api-key');
+        }
+        if (url.includes('/listings/active')) {
+          return jsonResponse({ count: 1, results: [listing] });
+        }
+        if (url.includes('/listings/batch')) {
+          return jsonResponse({ count: 1, results: [listing] });
+        }
+        if (url.startsWith('https://i.etsystatic.com/')) {
+          mediaAttempts += 1;
+          if (mediaAttempts === 1) {
+            return jsonResponse({ error: 'rate limited' }, 429, { 'retry-after': '2' });
+          }
+          return mediaResponse();
+        }
+        throw new Error(`Unexpected ${url}`);
+      },
+      sleep,
+      log: () => undefined,
+    });
+    expect(mediaAttempts).toBe(2);
+    expect(sleep).toHaveBeenCalledWith(2000);
+    expect(result.wrote).toBe(true);
+  });
+
+  it('aborts when the request budget runs out during a retry', async () => {
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    const live = await seedLiveCatalog(repoRoot);
+    await expect(
+      runSync({
+        repoRoot,
+        env: env(),
+        requestBudget: 1,
+        fetchImpl: async (input, init) => {
+          if (String(input).startsWith('https://openapi.etsy.com/') && !apiHeadersOk(init)) {
+            throw new Error('missing x-api-key');
+          }
+          return jsonResponse({ error: 'rate limited' }, 429, { 'retry-after': '1' });
+        },
+        sleep: async () => undefined,
+        log: () => undefined,
+      }),
+    ).rejects.toThrow(/Request budget of 1 exhausted/);
+    await expectLiveCatalogUnchanged(live.snapshotPath, live.mediaPath, live.snapshotText);
+  });
+
+  it('aborts when the request budget runs out during a media redirect', async () => {
+    const listing = makeListing({ listing_id: 9000000101 });
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    const live = await seedLiveCatalog(repoRoot);
+    await expect(
+      runSync({
+        repoRoot,
+        env: env(),
+        requestBudget: 3,
+        fetchImpl: async (input, init) => {
+          const url = String(input);
+          if (url.startsWith('https://openapi.etsy.com/') && !apiHeadersOk(init)) {
+            throw new Error('missing x-api-key');
+          }
+          if (url.includes('/listings/active')) {
+            return jsonResponse({ count: 1, results: [listing] });
+          }
+          if (url.includes('/listings/batch')) {
+            return jsonResponse({ count: 1, results: [listing] });
+          }
+          if (url === listing.images[0]?.url_fullxfull) {
+            return new Response(null, {
+              status: 302,
+              headers: { location: 'https://i.etsystatic.com/synthetic/redirected.png' },
+            });
+          }
+          throw new Error(`Unexpected ${url}`);
+        },
+        sleep: async () => undefined,
+        log: () => undefined,
+      }),
+    ).rejects.toThrow(/Request budget of 3 exhausted/);
+    await expectLiveCatalogUnchanged(live.snapshotPath, live.mediaPath, live.snapshotText);
   });
 });

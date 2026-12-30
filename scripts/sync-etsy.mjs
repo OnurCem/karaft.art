@@ -17,7 +17,8 @@
  * never logged.
  */
 
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { copyFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -39,6 +40,9 @@ export const MAX_MEDIA_REDIRECTS = 5;
 export const MAX_ACTIVE_PAGES = 100;
 export const KARAFT_ETSY_HOST = 'karaftart.etsy.com';
 export const SWAP_JOURNAL_NAME = 'swap-journal.json';
+/** Fixed per-run cap covering API calls, retries, media requests and redirects. */
+export const DEFAULT_REQUEST_BUDGET = 500;
+export const MAX_REQUEST_BUDGET = 1000;
 
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
 const DIGIT_ID_PATTERN = /^\d+$/;
@@ -217,6 +221,9 @@ const snapshotImageSchema = z.strictObject({
   alt_text: z.string().nullable().optional(),
   hex_code: z.string().nullable().optional(),
   local_path: z.string().min(1).optional(),
+  etag: z.string().min(1).optional(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  byte_size: z.number().int().nonnegative().optional(),
 });
 
 const snapshotVideoSchema = z.strictObject({
@@ -228,6 +235,12 @@ const snapshotVideoSchema = z.strictObject({
   video_state: z.enum(['active', 'inactive', 'deleted', 'flagged']),
   local_path: z.string().min(1).optional(),
   local_poster_path: z.string().min(1).optional(),
+  etag: z.string().min(1).optional(),
+  poster_etag: z.string().min(1).optional(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  byte_size: z.number().int().nonnegative().optional(),
+  poster_sha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  poster_byte_size: z.number().int().nonnegative().optional(),
 });
 
 export const syncListingSchema = z
@@ -535,17 +548,70 @@ export function parseRetryAfterMs(headers) {
 }
 
 /**
- * Honour Retry-After when present, but never retry immediately.
- * Retry-After: 0 still waits MIN_RETRY_BACKOFF_MS. Delays are capped.
+ * Wait at least as long as Etsy's Retry-After and at least as long as the
+ * exponential fallback. Retry-After: 0 still waits MIN_RETRY_BACKOFF_MS.
+ * A Retry-After above MAX_RETRY_BACKOFF_MS is rejected by the caller.
  *
  * @param {number | null} retryAfterMs
  * @param {number} attempt
  * @returns {number}
  */
 export function computeRetryDelayMs(retryAfterMs, attempt) {
-  const fallback = MIN_RETRY_BACKOFF_MS * 2 ** attempt;
-  const requested = retryAfterMs == null ? fallback : retryAfterMs;
-  return Math.min(MAX_RETRY_BACKOFF_MS, Math.max(MIN_RETRY_BACKOFF_MS, requested));
+  const fallback = Math.min(MAX_RETRY_BACKOFF_MS, MIN_RETRY_BACKOFF_MS * 2 ** attempt);
+  const requested = retryAfterMs == null ? 0 : retryAfterMs;
+  return Math.max(MIN_RETRY_BACKOFF_MS, fallback, requested);
+}
+
+/**
+ * @param {object} budget
+ * @param {number} budget.cap
+ * @param {number} budget.used
+ * @param {typeof fetch} fetchImpl
+ * @returns {typeof fetch}
+ */
+/**
+ * Empty budget values use the default of 500. Values outside 1..1000 are rejected.
+ *
+ * @param {number | undefined} optionValue
+ * @param {string | undefined} envValue
+ * @returns {number}
+ */
+export function resolveRequestBudget(optionValue, envValue) {
+  if (optionValue != null) {
+    if (!Number.isInteger(optionValue) || optionValue < 1 || optionValue > MAX_REQUEST_BUDGET) {
+      throw new SyncError(
+        `Request budget must be an integer from 1 to ${MAX_REQUEST_BUDGET}.`,
+        { code: 'REQUEST_BUDGET' },
+      );
+    }
+    return optionValue;
+  }
+
+  const raw = envValue?.trim() ?? '';
+  if (raw === '') {
+    return DEFAULT_REQUEST_BUDGET;
+  }
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_REQUEST_BUDGET) {
+    throw new SyncError(
+      `ETSY_SYNC_REQUEST_BUDGET must be an integer from 1 to ${MAX_REQUEST_BUDGET}.`,
+      { code: 'REQUEST_BUDGET' },
+    );
+  }
+  return parsed;
+}
+
+export function createBudgetedFetch(budget, fetchImpl) {
+  return async (input, init) => {
+    if (budget.used >= budget.cap) {
+      throw new SyncError(
+        `Request budget of ${budget.cap} exhausted before ${safeUrl(String(input))}.`,
+        { code: 'REQUEST_BUDGET' },
+      );
+    }
+    budget.used += 1;
+    return fetchImpl(input, init);
+  };
 }
 
 /**
@@ -578,6 +644,9 @@ export async function requestWithRetry(options) {
       });
     } catch (error) {
       clearTimeout(timer);
+      if (error instanceof SyncError) {
+        throw error;
+      }
       if (isAbortError(error)) {
         throw new SyncError(`Request timed out: ${safeUrl(options.url)}`, {
           code: 'TIMEOUT',
@@ -602,6 +671,12 @@ export async function requestWithRetry(options) {
     }
 
     const retryAfterMs = parseRetryAfterMs(response.headers);
+    if (retryAfterMs != null && retryAfterMs > MAX_RETRY_BACKOFF_MS) {
+      throw new SyncError(
+        `Retry-After of ${retryAfterMs} ms exceeds the ${MAX_RETRY_BACKOFF_MS} ms limit: ${safeUrl(options.url)}`,
+        { code: 'RETRY_AFTER_TOO_LONG' },
+      );
+    }
     const backoffMs = computeRetryDelayMs(retryAfterMs, attempt);
     options.log(`HTTP 429; waiting ${backoffMs} ms before retry ${attempt + 1}/${retryCap}.`);
     await options.sleep(backoffMs);
@@ -1052,12 +1127,130 @@ async function downloadMediaFile(options) {
     const bytes = Buffer.from(await response.arrayBuffer());
     await mkdir(path.dirname(options.destination), { recursive: true });
     await writeFile(options.destination, bytes);
-    return;
+    return {
+      etag: response.headers.get('etag'),
+      sha256: hashBytes(bytes),
+      byteSize: bytes.length,
+    };
   }
 
   throw new SyncError('Media download exceeded the redirect limit.', {
     code: 'MEDIA_DOWNLOAD',
   });
+}
+
+/**
+ * @param {Buffer} bytes
+ * @returns {string}
+ */
+function hashBytes(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+/**
+ * Reuse a previously downloaded file only when the URL, size and sha256 match
+ * a regular file. Any mismatch falls back to a fresh download.
+ *
+ * @param {object} options
+ * @param {{ url: string, localPath?: string, etag?: string, sha256?: string, byteSize?: number } | undefined} options.previous
+ * @param {string} options.url
+ * @param {string} [options.liveMediaDir]
+ * @param {string} options.destination
+ * @param {(message: string) => void} options.log
+ * @returns {Promise<{ etag?: string, sha256: string, byteSize: number } | null>}
+ */
+async function reuseUnchangedMedia(options) {
+  if (
+    !options.previous ||
+    options.previous.url !== options.url ||
+    !options.liveMediaDir ||
+    typeof options.previous.sha256 !== 'string' ||
+    typeof options.previous.byteSize !== 'number'
+  ) {
+    return null;
+  }
+  const fileName = options.previous.localPath
+    ? path.basename(options.previous.localPath)
+    : path.basename(options.destination);
+  const source = path.join(options.liveMediaDir, fileName);
+
+  let info;
+  try {
+    info = await stat(source);
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      return null;
+    }
+    throw error;
+  }
+
+  if (!info.isFile()) {
+    options.log(`Cached media ${fileName} is not a regular file; downloading it again.`);
+    return null;
+  }
+  if (info.size !== options.previous.byteSize) {
+    options.log(`Cached media ${fileName} size does not match the snapshot; downloading it again.`);
+    return null;
+  }
+
+  const bytes = await readFile(source);
+  const sha256 = hashBytes(bytes);
+  if (sha256 !== options.previous.sha256) {
+    options.log(`Cached media ${fileName} hash does not match the snapshot; downloading it again.`);
+    return null;
+  }
+
+  await mkdir(path.dirname(options.destination), { recursive: true });
+  await copyFile(source, options.destination);
+  options.log(`Reused unchanged media ${fileName}.`);
+  return { etag: options.previous.etag, sha256, byteSize: info.size };
+}
+
+/**
+ * @param {string} snapshotPath
+ * @returns {Promise<Map<string, { url: string, localPath?: string, etag?: string, sha256?: string, byteSize?: number }>>}
+ */
+async function readPreviousMediaIndex(snapshotPath) {
+  /** @type {Map<string, { url: string, localPath?: string, etag?: string, sha256?: string, byteSize?: number }>} */
+  const index = new Map();
+  if (!existsSync(snapshotPath)) {
+    return index;
+  }
+  const parsed = JSON.parse(await readFile(snapshotPath, 'utf8'));
+  for (const listing of parsed?.listings ?? []) {
+    for (const image of listing.images ?? []) {
+      if (image?.listing_image_id && image?.url_fullxfull) {
+        index.set(`image:${image.listing_image_id}`, {
+          url: image.url_fullxfull,
+          localPath: image.local_path,
+          etag: image.etag,
+          sha256: image.sha256,
+          byteSize: image.byte_size,
+        });
+      }
+    }
+    for (const video of listing.videos ?? []) {
+      if (video?.video_id && video?.video_url) {
+        index.set(`video:${video.video_id}`, {
+          url: video.video_url,
+          localPath: video.local_path,
+          etag: video.etag,
+          sha256: video.sha256,
+          byteSize: video.byte_size,
+        });
+      }
+      if (video?.video_id && video?.thumbnail_url) {
+        index.set(`poster:${video.video_id}`, {
+          url: video.thumbnail_url,
+          localPath: video.local_poster_path,
+          etag: video.poster_etag,
+          sha256: video.poster_sha256,
+          byteSize: video.poster_byte_size,
+        });
+      }
+    }
+  }
+  return index;
 }
 
 /**
@@ -1070,6 +1263,8 @@ async function downloadMediaFile(options) {
  * @param {(ms: number) => Promise<void>} options.sleep
  * @param {(message: string) => void} options.log
  * @param {boolean} options.dryRun
+ * @param {string} [options.liveMediaDir]
+ * @param {Map<string, { url: string, localPath?: string, etag?: string, sha256?: string, byteSize?: number }>} [options.previousMedia]
  */
 async function downloadListingMedia(listings, options) {
   for (const listing of listings) {
@@ -1078,7 +1273,22 @@ async function downloadListingMedia(listings, options) {
       const relativePath = path.posix.join(options.relativeMediaRoot, `${image.listing_image_id}${ext}`);
       image.local_path = relativePath;
       if (!options.dryRun) {
-        await downloadMediaFile({
+        const reused = await reuseUnchangedMedia({
+          previous: options.previousMedia?.get(`image:${image.listing_image_id}`),
+          url: image.url_fullxfull,
+          liveMediaDir: options.liveMediaDir,
+          destination: path.join(options.mediaRoot, `${image.listing_image_id}${ext}`),
+          log: options.log,
+        });
+        if (reused) {
+          if (reused.etag) {
+            image.etag = reused.etag;
+          }
+          image.sha256 = reused.sha256;
+          image.byte_size = reused.byteSize;
+          continue;
+        }
+        const downloaded = await downloadMediaFile({
           fetchImpl: options.fetchImpl,
           url: image.url_fullxfull,
           destination: path.join(options.mediaRoot, `${image.listing_image_id}${ext}`),
@@ -1086,6 +1296,13 @@ async function downloadListingMedia(listings, options) {
           sleep: options.sleep,
           log: options.log,
         });
+        if (downloaded?.etag) {
+          image.etag = downloaded.etag;
+        }
+        if (downloaded) {
+          image.sha256 = downloaded.sha256;
+          image.byte_size = downloaded.byteSize;
+        }
       }
     }
 
@@ -1101,22 +1318,68 @@ async function downloadListingMedia(listings, options) {
         `${video.video_id}-poster${posterExt}`,
       );
       if (!options.dryRun) {
-        await downloadMediaFile({
-          fetchImpl: options.fetchImpl,
+        const reusedVideo = await reuseUnchangedMedia({
+          previous: options.previousMedia?.get(`video:${video.video_id}`),
           url: video.video_url,
+          liveMediaDir: options.liveMediaDir,
           destination: path.join(options.mediaRoot, `${video.video_id}${videoExt}`),
-          timeoutMs: options.timeoutMs,
-          sleep: options.sleep,
           log: options.log,
         });
-        await downloadMediaFile({
-          fetchImpl: options.fetchImpl,
+        if (reusedVideo?.etag) {
+          video.etag = reusedVideo.etag;
+        }
+        if (reusedVideo) {
+          video.sha256 = reusedVideo.sha256;
+          video.byte_size = reusedVideo.byteSize;
+        }
+        const reusedPoster = await reuseUnchangedMedia({
+          previous: options.previousMedia?.get(`poster:${video.video_id}`),
           url: video.thumbnail_url,
+          liveMediaDir: options.liveMediaDir,
           destination: path.join(options.mediaRoot, `${video.video_id}-poster${posterExt}`),
-          timeoutMs: options.timeoutMs,
-          sleep: options.sleep,
           log: options.log,
         });
+        if (reusedPoster?.etag) {
+          video.poster_etag = reusedPoster.etag;
+        }
+        if (reusedPoster) {
+          video.poster_sha256 = reusedPoster.sha256;
+          video.poster_byte_size = reusedPoster.byteSize;
+        }
+        if (!reusedVideo) {
+          const downloadedVideo = await downloadMediaFile({
+            fetchImpl: options.fetchImpl,
+            url: video.video_url,
+            destination: path.join(options.mediaRoot, `${video.video_id}${videoExt}`),
+            timeoutMs: options.timeoutMs,
+            sleep: options.sleep,
+            log: options.log,
+          });
+          if (downloadedVideo?.etag) {
+            video.etag = downloadedVideo.etag;
+          }
+          if (downloadedVideo) {
+            video.sha256 = downloadedVideo.sha256;
+            video.byte_size = downloadedVideo.byteSize;
+          }
+        }
+        if (!reusedPoster) {
+          const downloadedPoster = await downloadMediaFile({
+            fetchImpl: options.fetchImpl,
+            url: video.thumbnail_url,
+            destination: path.join(options.mediaRoot, `${video.video_id}-poster${posterExt}`),
+            timeoutMs: options.timeoutMs,
+            sleep: options.sleep,
+            log: options.log,
+          });
+          if (downloadedPoster?.etag) {
+            video.poster_etag = downloadedPoster.etag;
+          }
+          if (downloadedPoster) {
+            video.poster_sha256 = downloadedPoster.sha256;
+            video.poster_byte_size = downloadedPoster.byteSize;
+          }
+        }
       }
     }
   }
@@ -1231,7 +1494,44 @@ function swapJournalPath(snapshotPath) {
  */
 async function writeSwapJournal(journalPath, state) {
   await mkdir(path.dirname(journalPath), { recursive: true });
-  await writeFile(journalPath, `${JSON.stringify(state)}\n`, 'utf8');
+  const tempPath = `${journalPath}.tmp`;
+  const handle = await open(tempPath, 'w');
+  try {
+    await handle.writeFile(`${JSON.stringify(state)}\n`, 'utf8');
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  await rename(tempPath, journalPath);
+}
+
+/**
+ * @param {string} journalPath
+ * @returns {Promise<Record<string, unknown> | null>}
+ */
+async function readSwapJournal(journalPath) {
+  let raw;
+  try {
+    raw = await readFile(journalPath, 'utf8');
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      return null;
+    }
+    throw error;
+  }
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('journal is not an object');
+    }
+    return parsed;
+  } catch {
+    throw new SyncError(
+      `Swap journal ${journalPath} is unreadable. Run npm run sync:etsy -- --recover to inspect backups and staging and restore the previous catalog.`,
+      { code: 'JOURNAL_CORRUPT' },
+    );
+  }
 }
 
 /**
@@ -1248,15 +1548,7 @@ export async function recoverInterruptedSwap(paths) {
   const mediaBackup = `${paths.mediaDir}.bak`;
   const journalPath = swapJournalPath(paths.snapshotPath);
 
-  /** @type {Record<string, unknown> | null} */
-  let journal = null;
-  try {
-    journal = JSON.parse(await readFile(journalPath, 'utf8'));
-  } catch (error) {
-    if (!isNotFoundError(error)) {
-      throw error;
-    }
-  }
+  const journal = await readSwapJournal(journalPath);
 
   const liveSnapshot = existsSync(paths.snapshotPath);
   const liveMedia = existsSync(paths.mediaDir);
@@ -1301,6 +1593,82 @@ export async function recoverInterruptedSwap(paths) {
   }
 
   await rm(journalPath, { force: true });
+  await rm(`${journalPath}.tmp`, { force: true });
+}
+
+/**
+ * Inspect backups, staging and the swap journal, then restore the previous
+ * catalog when a swap was interrupted. Safe to run after a corrupt journal.
+ *
+ * @param {object} options
+ * @param {string} options.repoRoot
+ * @param {(message: string) => void} [options.log]
+ * @param {boolean} [options.dryRun]
+ */
+export async function recoverCatalog(options) {
+  const snapshotPath = path.join(options.repoRoot, 'data/etsy/snapshot.json');
+  const mediaDir = path.join(options.repoRoot, 'data/media');
+  const stagingDir = path.join(options.repoRoot, 'data/etsy/.staging');
+  const journalPath = swapJournalPath(snapshotPath);
+  const log = options.log ?? ((message) => console.log(message));
+
+  log('Recovery inspection:');
+  log(`- live snapshot: ${existsSync(snapshotPath) ? 'present' : 'missing'}`);
+  log(`- snapshot backup: ${existsSync(`${snapshotPath}.bak`) ? 'present' : 'missing'}`);
+  log(`- live media: ${existsSync(mediaDir) ? 'present' : 'missing'}`);
+  log(`- media backup: ${existsSync(`${mediaDir}.bak`) ? 'present' : 'missing'}`);
+  log(`- staging: ${existsSync(stagingDir) ? 'present' : 'missing'}`);
+
+  let journalCorrupt = false;
+  try {
+    const journal = await readSwapJournal(journalPath);
+    log(`- swap journal: ${journal ? String(journal.state ?? 'present') : 'missing'}`);
+  } catch (error) {
+    if (error instanceof SyncError && error.code === 'JOURNAL_CORRUPT') {
+      journalCorrupt = true;
+      log('- swap journal: unreadable');
+    } else {
+      throw error;
+    }
+  }
+
+  if (options.dryRun) {
+    log('Dry run: recovery inspection only; no files were changed.');
+    return {
+      snapshotPresent: existsSync(snapshotPath),
+      mediaPresent: existsSync(mediaDir),
+    };
+  }
+
+  if (journalCorrupt) {
+    if (existsSync(`${snapshotPath}.bak`)) {
+      if (existsSync(snapshotPath)) {
+        await rm(snapshotPath, { force: true });
+      }
+      await rename(`${snapshotPath}.bak`, snapshotPath);
+    }
+    if (existsSync(`${mediaDir}.bak`)) {
+      if (existsSync(mediaDir)) {
+        await rm(mediaDir, { recursive: true, force: true });
+      }
+      await rename(`${mediaDir}.bak`, mediaDir);
+    }
+    await rm(journalPath, { force: true });
+    await rm(`${journalPath}.tmp`, { force: true });
+    log('Removed the unreadable swap journal and restored backups when they were present.');
+    log('Recovery complete.');
+    return {
+      snapshotPresent: existsSync(snapshotPath),
+      mediaPresent: existsSync(mediaDir),
+    };
+  }
+
+  await recoverInterruptedSwap({ snapshotPath, mediaDir, stagingDir });
+  log('Recovery complete.');
+  return {
+    snapshotPresent: existsSync(snapshotPath),
+    mediaPresent: existsSync(mediaDir),
+  };
 }
 
 /**
@@ -1335,6 +1703,9 @@ export async function assertPreviousCatalogAvailable(options) {
   }
   if (options.overlayIds.length > 0) {
     signs.push('overlays');
+  }
+  if (existsSync(options.mediaDir)) {
+    signs.push('media directory');
   }
 
   if (signs.length > 0 && !options.bootstrap) {
@@ -1460,6 +1831,7 @@ async function promoteStaging(stagingDir, snapshotPath, mediaDir, stagedMediaDir
  * @property {number} [timeoutMs]
  * @property {string} [apiBase]
  * @property {boolean} [bootstrap]
+ * @property {number} [requestBudget]
  * @property {typeof rename} [renameImpl]
  * @property {(step: string) => void | Promise<void>} [onSwapStep]
  */
@@ -1487,16 +1859,33 @@ export async function runSync(options = {}) {
   const stagingDir = path.join(repoRoot, 'data/etsy/.staging');
   const stagedMediaDir = path.join(stagingDir, 'media');
 
+  const budgetCap = resolveRequestBudget(options.requestBudget, env.ETSY_SYNC_REQUEST_BUDGET);
+  const budget = { cap: budgetCap, used: 0 };
+  const budgetedFetch = createBudgetedFetch(budget, fetchImpl);
+
   const client = {
     apiBase,
     apiKeyHeader: `${credentials.keystring}:${credentials.sharedSecret}`,
-    fetchImpl,
+    fetchImpl: budgetedFetch,
     timeoutMs,
     sleep,
     log,
   };
 
-  await recoverInterruptedSwap({ snapshotPath, mediaDir, stagingDir });
+  if (dryRun) {
+    log('Dry run: recovery, staging cleanup and snapshot writes are skipped.');
+    if (existsSync(swapJournalPath(snapshotPath))) {
+      try {
+        await readSwapJournal(swapJournalPath(snapshotPath));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        log(message);
+      }
+    }
+  } else {
+    await recoverInterruptedSwap({ snapshotPath, mediaDir, stagingDir });
+  }
+
   const overlayIds = await readOverlayListingIds(repoRoot);
   await assertPreviousCatalogAvailable({
     snapshotPath,
@@ -1610,11 +1999,13 @@ export async function runSync(options = {}) {
     await downloadListingMedia(listings, {
       mediaRoot: stagedMediaDir,
       relativeMediaRoot: 'data/media',
-      fetchImpl,
+      fetchImpl: budgetedFetch,
       timeoutMs,
       sleep,
       log,
       dryRun,
+      liveMediaDir: mediaDir,
+      previousMedia: await readPreviousMediaIndex(snapshotPath),
     });
 
     const snapshot = validateSyncSnapshot({
@@ -1665,15 +2056,20 @@ export function parseArgs(argv) {
   return {
     dryRun: argv.includes('--dry-run'),
     bootstrap: argv.includes('--bootstrap'),
+    recover: argv.includes('--recover'),
   };
 }
 
 async function main() {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   loadEnvFile(path.join(repoRoot, '.env'));
-  const { dryRun, bootstrap } = parseArgs(process.argv.slice(2));
+  const { dryRun, bootstrap, recover } = parseArgs(process.argv.slice(2));
 
   try {
+    if (recover) {
+      await recoverCatalog({ repoRoot, dryRun });
+      return;
+    }
     await runSync({ repoRoot, dryRun, bootstrap });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
