@@ -21,16 +21,38 @@ export interface CareClaimFields extends CareConfirmationFields {
   };
 }
 
+function isRealUtcDate(year: number, month: number, day: number): boolean {
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
+}
+
 /**
- * True when `value` is an ISO calendar date (`YYYY-MM-DD`) or a full ISO-8601
- * timestamp. Production overlays use this for `careConfirmedAt`.
+ * True when `value` is a real ISO calendar date (`YYYY-MM-DD`) or a full
+ * ISO-8601 timestamp. Impossible dates such as 2026-02-31 are rejected.
+ * Production overlays use this for `careConfirmedAt`.
  */
 export function isIsoDate(value: string): boolean {
-  if (!ISO_DATE_PATTERN.test(value)) {
+  const match = ISO_DATE_PATTERN.exec(value);
+  if (!match) {
     return false;
   }
 
-  const parsed = new Date(value.length === 10 ? `${value}T00:00:00Z` : value);
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  const day = Number(value.slice(8, 10));
+  if (!isRealUtcDate(year, month, day)) {
+    return false;
+  }
+
+  if (value.length === 10) {
+    return true;
+  }
+
+  const parsed = new Date(value);
   return !Number.isNaN(parsed.getTime());
 }
 

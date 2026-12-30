@@ -14,8 +14,6 @@ care:
   microwaveSafe: true
   dishwasherSafe: true
 careVerified: true
-careConfirmedBy: owner
-careConfirmedAt: "2026-12-30"
 pairsWith:
   - oat-stoneware-saucer
   - sage-side-plate

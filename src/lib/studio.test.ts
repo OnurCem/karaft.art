@@ -20,7 +20,7 @@ describe('studio page copy', () => {
     expect(STUDIO_HEADING).toBe('Studio & care');
     expect(STUDIO_DOCUMENT_TITLE).toBe('Studio & care · Karaft Art');
     expect(STUDIO_LEDE).toBe(
-      'How our ceramics take shape and how to look after the pieces you bring home.',
+      'How our ceramics take shape and how to look\u00A0after the pieces you bring home.',
     );
     expect(studioCopyFields().join('\n').toLowerCase()).not.toContain('stoneware');
   });

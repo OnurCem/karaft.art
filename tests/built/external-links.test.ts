@@ -12,14 +12,21 @@ const ETSY_LISTING_HREF_PATTERN =
   /^https:\/\/karaftart\.etsy\.com\/listing\/\d+(?:\/[A-Za-z0-9._~-]+)?$/;
 
 /**
+ * Approved contact mailto links. Empty until Onur supplies the monitored
+ * address; only values listed here may appear as mailto hrefs.
+ */
+export const ALLOWED_MAILTO_HREFS: readonly string[] = [];
+
+/**
  * External hosts that already exist on the site and are intentional.
  * Instagram is the studio profile link in the footer. example.com is the
  * styleguide demo listing used only on the internal review page.
  */
 const ALLOWED_OTHER_EXTERNAL_HREFS = [
   'https://www.instagram.com/karaftart/',
-  'https://example.com/demo-listing',
 ] as const;
+
+const STYLEGUIDE_DEMO_HREF = 'https://example.com/demo-listing';
 
 const SHORTENER_HOSTS = [
   'etsy.me',
@@ -38,6 +45,8 @@ const SHORTENER_HOSTS = [
   'rb.gy',
   'lnkd.in',
 ] as const;
+
+const URL_IN_TEXT_PATTERN = /(?:https?:)?\/\/[^\s"'<>\\]+/gi;
 
 function collectHtmlFiles(directory: string): string[] {
   const entries = readdirSync(directory, { withFileTypes: true });
@@ -85,14 +94,78 @@ function isAllowedEtsyHref(href: string): boolean {
   return href === ETSY_SHOP_HREF || ETSY_LISTING_HREF_PATTERN.test(href);
 }
 
-function isAllowedExternalHref(href: string): boolean {
+function isStyleguidePage(pagePath: string): boolean {
+  return relative(distDir, pagePath).replaceAll('\\', '/').startsWith('_styleguide/');
+}
+
+function isAllowedMailto(href: string): boolean {
+  return ALLOWED_MAILTO_HREFS.includes(href);
+}
+
+function isAllowedExternalHref(href: string, pagePath: string): boolean {
   if (hasQueryFragmentOrTrailingMarker(href)) {
     return false;
+  }
+  if (href.toLowerCase().startsWith('mailto:')) {
+    return isAllowedMailto(href);
   }
   if (isAllowedEtsyHref(href)) {
     return true;
   }
+  if (href === STYLEGUIDE_DEMO_HREF) {
+    return isStyleguidePage(pagePath);
+  }
   return (ALLOWED_OTHER_EXTERNAL_HREFS as readonly string[]).includes(href);
+}
+
+function collectJsonLdUrls(value: unknown, urls: string[]): void {
+  if (typeof value === 'string') {
+    const matches = value.match(URL_IN_TEXT_PATTERN) ?? [];
+    urls.push(...matches);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      collectJsonLdUrls(item, urls);
+    }
+    return;
+  }
+  if (value && typeof value === 'object') {
+    for (const item of Object.values(value)) {
+      collectJsonLdUrls(item, urls);
+    }
+  }
+}
+
+function inspectExternalUrl(
+  href: string,
+  pagePath: string,
+  location: string,
+  failures: string[],
+): void {
+  if (href !== href.trim()) {
+    failures.push(`${location} (leading or trailing whitespace)`);
+    return;
+  }
+  if (!isExternalHref(href)) {
+    return;
+  }
+  if (isShortenerHref(href)) {
+    failures.push(`${location} (shortener)`);
+    return;
+  }
+  if (href.startsWith('https://karaft.art/') || href === 'https://karaft.art') {
+    if (hasQueryFragmentOrTrailingMarker(href)) {
+      failures.push(`${location} (query or fragment)`);
+    }
+    return;
+  }
+  if (href === 'https://schema.org' || href.startsWith('https://schema.org/')) {
+    return;
+  }
+  if (!isAllowedExternalHref(href, pagePath)) {
+    failures.push(location);
+  }
 }
 
 describe('built pages external-link scan', () => {
@@ -106,32 +179,49 @@ describe('built pages external-link scan', () => {
     for (const pagePath of pages) {
       const html = readFileSync(pagePath, 'utf8');
       const root = parse(html);
+
+      for (const meta of root.querySelectorAll('meta[http-equiv]')) {
+        const equiv = meta.getAttribute('http-equiv') ?? '';
+        if (equiv.toLowerCase() === 'refresh') {
+          failures.push(
+            `${relative(distDir, pagePath)} → meta refresh ${meta.getAttribute('content') ?? ''}`,
+          );
+        }
+      }
+
       const hrefs = root
         .querySelectorAll('[href]')
         .map((node) => node.getAttribute('href') ?? '')
         .filter((href) => href.length > 0);
 
       for (const href of hrefs) {
-        if (!isExternalHref(href)) {
+        inspectExternalUrl(
+          href,
+          pagePath,
+          `${relative(distDir, pagePath)} → ${href}`,
+          failures,
+        );
+      }
+
+      for (const script of root.querySelectorAll(
+        'script[type="application/ld+json"]',
+      )) {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(script.innerHTML);
+        } catch {
+          failures.push(`${relative(distDir, pagePath)} → invalid JSON-LD`);
           continue;
         }
-
-        const location = `${relative(distDir, pagePath)} → ${href}`;
-
-        if (isShortenerHref(href)) {
-          failures.push(`${location} (shortener)`);
-          continue;
-        }
-
-        if (href.startsWith('https://karaft.art/') || href === 'https://karaft.art') {
-          if (hasQueryFragmentOrTrailingMarker(href)) {
-            failures.push(`${location} (query or fragment)`);
-          }
-          continue;
-        }
-
-        if (!isAllowedExternalHref(href)) {
-          failures.push(location);
+        const urls: string[] = [];
+        collectJsonLdUrls(parsed, urls);
+        for (const url of urls) {
+          inspectExternalUrl(
+            url.replace(/[),.;]+$/, ''),
+            pagePath,
+            `${relative(distDir, pagePath)} JSON-LD → ${url}`,
+            failures,
+          );
         }
       }
     }
@@ -140,23 +230,56 @@ describe('built pages external-link scan', () => {
   });
 
   it('rejects etsy.me, query strings, fragments, and other Etsy hosts', () => {
-    expect(isAllowedExternalHref('https://karaftart.etsy.com')).toBe(true);
+    expect(isAllowedExternalHref('https://karaftart.etsy.com', 'index.html')).toBe(
+      true,
+    );
     expect(
       isAllowedExternalHref(
         'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+        'index.html',
       ),
     ).toBe(true);
-    expect(isAllowedExternalHref('https://etsy.me/abc123')).toBe(false);
+    expect(isAllowedExternalHref('https://etsy.me/abc123', 'index.html')).toBe(
+      false,
+    );
     expect(isShortenerHref('https://etsy.me/abc123')).toBe(true);
     expect(
-      isAllowedExternalHref('https://karaftart.etsy.com/listing/9000000001?ref=share'),
+      isAllowedExternalHref(
+        'https://karaftart.etsy.com/listing/9000000001?ref=share',
+        'index.html',
+      ),
     ).toBe(false);
     expect(
-      isAllowedExternalHref('https://karaftart.etsy.com/listing/9000000001#reviews'),
+      isAllowedExternalHref(
+        'https://karaftart.etsy.com/listing/9000000001#reviews',
+        'index.html',
+      ),
     ).toBe(false);
-    expect(isAllowedExternalHref('https://karaftart.etsy.com?')).toBe(false);
-    expect(isAllowedExternalHref('https://karaftart.etsy.com#')).toBe(false);
-    expect(isAllowedExternalHref('https://www.etsy.com/shop/KaraftArt')).toBe(false);
-    expect(isAllowedExternalHref('https://www.instagram.com/karaftart/')).toBe(true);
+    expect(isAllowedExternalHref('https://karaftart.etsy.com?', 'index.html')).toBe(
+      false,
+    );
+    expect(isAllowedExternalHref('https://karaftart.etsy.com#', 'index.html')).toBe(
+      false,
+    );
+    expect(
+      isAllowedExternalHref('https://www.etsy.com/shop/KaraftArt', 'index.html'),
+    ).toBe(false);
+    expect(
+      isAllowedExternalHref('https://www.instagram.com/karaftart/', 'index.html'),
+    ).toBe(true);
+    expect(
+      isAllowedExternalHref(
+        'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+        'pieces/speckled-latte-mug/index.html',
+      ),
+    ).toBe(true);
+    expect(ALLOWED_MAILTO_HREFS).toEqual([]);
+    expect(isAllowedExternalHref('mailto:studio@example.test', 'index.html')).toBe(
+      false,
+    );
+    expect(
+      isAllowedExternalHref(STYLEGUIDE_DEMO_HREF, '_styleguide/index.html'),
+    ).toBe(true);
+    expect(isAllowedExternalHref(STYLEGUIDE_DEMO_HREF, 'index.html')).toBe(false);
   });
 });

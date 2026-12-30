@@ -88,7 +88,7 @@ describe('built Studio & Care page', () => {
     const { root } = readStudio();
 
     expect(root.querySelector('.studio-hero__lede')?.text.trim()).toBe(
-      'How our ceramics take shape and how to look after the pieces you bring home.',
+      'How our ceramics take shape and how to look\u00A0after the pieces you bring home.',
     );
     expect(root.querySelector('.studio-hero__lede')?.classNames).toContain(
       'prose',

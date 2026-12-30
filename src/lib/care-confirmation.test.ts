@@ -40,6 +40,12 @@ describe('ISO care confirmation dates', () => {
     expect(isIsoDate('30 December 2026')).toBe(false);
     expect(isIsoDate('2026/12/30')).toBe(false);
   });
+
+  it('rejects an impossible calendar date', () => {
+    expect(isIsoDate('2026-02-31')).toBe(false);
+    expect(isIsoDate('2026-02-31T00:00:00Z')).toBe(false);
+    expect(isIsoDate('2026-04-31')).toBe(false);
+  });
 });
 
 describe('care confirmation fields', () => {

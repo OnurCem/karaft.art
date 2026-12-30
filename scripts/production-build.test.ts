@@ -112,10 +112,12 @@ function overlayListingIds(projectDir: string): string[] {
 function runAstroBuild(
   projectDir: string,
   env: NodeJS.ProcessEnv,
-): { status: number | null; output: string } {
+  outDirName = 'dist',
+): { status: number | null; output: string; outDir: string } {
   const childEnv: NodeJS.ProcessEnv = {
     ...process.env,
     ASTRO_TELEMETRY_DISABLED: '1',
+    XDG_CACHE_HOME: path.join(projectDir, '.cache'),
     ...env,
   };
   for (const [key, value] of Object.entries(env)) {
@@ -124,7 +126,7 @@ function runAstroBuild(
     }
   }
 
-  const result = spawnSync(astroBin, ['build'], {
+  const result = spawnSync(astroBin, ['build', '--outDir', outDirName], {
     cwd: projectDir,
     encoding: 'utf8',
     timeout: BUILD_TIMEOUT_MS,
@@ -134,7 +136,46 @@ function runAstroBuild(
   return {
     status: result.status,
     output: `${result.stdout ?? ''}${result.stderr ?? ''}`,
+    outDir: path.join(projectDir, outDirName),
   };
+}
+
+async function writeFixtureCatalogSnapshot(projectDir: string): Promise<string> {
+  return writeSnapshot(projectDir, loadFixtureSnapshot());
+}
+
+async function clearCareClaimsInTempCopy(projectDir: string): Promise<void> {
+  const piecesDir = path.join(projectDir, 'src/content/pieces');
+  for (const name of readdirSync(piecesDir).filter((entry) => entry.endsWith('.md'))) {
+    const overlayPath = path.join(piecesDir, name);
+    const original = await readFile(overlayPath, 'utf8');
+    const cleared = original
+      .replace(/careVerified:\s*(true|false)/, 'careVerified: false')
+      .replace(/foodSafe:\s*(true|false)/, 'foodSafe: false')
+      .replace(/leadFree:\s*(true|false)/, 'leadFree: false')
+      .replace(/microwaveSafe:\s*(true|false)/, 'microwaveSafe: false')
+      .replace(/dishwasherSafe:\s*(true|false)/, 'dishwasherSafe: false')
+      .replace(/careConfirmedBy:.*\n/, '')
+      .replace(/careConfirmedAt:.*\n/, '');
+    await writeFile(overlayPath, cleared);
+  }
+}
+
+async function confirmCareClaimsInTempCopy(projectDir: string): Promise<void> {
+  for (const slug of ['speckled-latte-mug', 'pairs-demo-cup'] as const) {
+    const overlayPath = path.join(projectDir, 'src/content/pieces', `${slug}.md`);
+    const original = await readFile(overlayPath, 'utf8');
+    if (original.includes('careConfirmedBy:')) {
+      continue;
+    }
+    await writeFile(
+      overlayPath,
+      original.replace(
+        /careVerified: (true|false)\n/,
+        'careVerified: $1\ncareConfirmedBy: owner\ncareConfirmedAt: "2026-12-30"\n',
+      ),
+    );
+  }
 }
 
 function sitemapText(outDir: string): string {
@@ -199,7 +240,12 @@ describe('production builds exclude internal pages', () => {
     'still fails while the legal copy is pending',
     async () => {
       const projectDir = await copyProject();
-      const result = runAstroBuild(projectDir, { KARAFT_PRODUCTION: 'true' });
+      await clearCareClaimsInTempCopy(projectDir);
+      const snapshotPath = await writeFixtureCatalogSnapshot(projectDir);
+      const result = runAstroBuild(projectDir, {
+        KARAFT_PRODUCTION: 'true',
+        ETSY_SNAPSHOT: snapshotPath,
+      });
 
       expect(result.status).not.toBe(0);
       expect(result.output).toMatch(/not approved for production/);
@@ -212,10 +258,15 @@ describe('production builds exclude internal pages', () => {
     async () => {
       const projectDir = await copyProject();
       await approveLegalCopy(projectDir);
-      const result = runAstroBuild(projectDir, { KARAFT_PRODUCTION: 'true' });
+      await confirmCareClaimsInTempCopy(projectDir);
+      const snapshotPath = await writeFixtureCatalogSnapshot(projectDir);
+      const result = runAstroBuild(projectDir, {
+        KARAFT_PRODUCTION: 'true',
+        ETSY_SNAPSHOT: snapshotPath,
+      });
 
       expect(result.status, result.output).toBe(0);
-      const outDir = path.join(projectDir, 'dist');
+      const outDir = result.outDir;
       assertPublicPages(outDir);
       expect(existsSync(path.join(outDir, 'pieces/speckled-latte-mug/index.html'))).toBe(
         true,
@@ -230,6 +281,7 @@ describe('production builds exclude internal pages', () => {
     async () => {
       const projectDir = await copyProject();
       await approveLegalCopy(projectDir);
+      await clearCareClaimsInTempCopy(projectDir);
       const snapshot = loadFixtureSnapshot();
       snapshot.listings = [];
       snapshot.retired_listing_ids = [];
@@ -240,7 +292,7 @@ describe('production builds exclude internal pages', () => {
       });
 
       expect(result.status, result.output).toBe(0);
-      const outDir = path.join(projectDir, 'dist');
+      const outDir = result.outDir;
       assertPublicPages(outDir);
       expect(existsSync(path.join(outDir, 'pieces/speckled-latte-mug/index.html'))).toBe(
         false,
@@ -255,6 +307,7 @@ describe('production builds exclude internal pages', () => {
     async () => {
       const projectDir = await copyProject();
       await approveLegalCopy(projectDir);
+      await clearCareClaimsInTempCopy(projectDir);
       const snapshot = loadFixtureSnapshot();
       snapshot.listings = snapshot.listings.map((listing) => ({
         ...listing,
@@ -267,7 +320,7 @@ describe('production builds exclude internal pages', () => {
       });
 
       expect(result.status, result.output).toBe(0);
-      const outDir = path.join(projectDir, 'dist');
+      const outDir = result.outDir;
       assertPublicPages(outDir);
       expect(existsSync(path.join(outDir, 'pieces/speckled-latte-mug/index.html'))).toBe(
         false,
@@ -282,6 +335,7 @@ describe('production builds exclude internal pages', () => {
     async () => {
       const projectDir = await copyProject();
       await approveLegalCopy(projectDir);
+      await clearCareClaimsInTempCopy(projectDir);
       const snapshot = loadFixtureSnapshot();
       snapshot.listings = [];
       snapshot.retired_listing_ids = overlayListingIds(projectDir);
@@ -292,7 +346,7 @@ describe('production builds exclude internal pages', () => {
       });
 
       expect(result.status, result.output).toBe(0);
-      const outDir = path.join(projectDir, 'dist');
+      const outDir = result.outDir;
       assertPublicPages(outDir);
       expect(existsSync(path.join(outDir, 'pieces/speckled-latte-mug/index.html'))).toBe(
         false,
@@ -312,9 +366,28 @@ describe('production builds exclude internal pages', () => {
       });
 
       expect(result.status, result.output).toBe(0);
-      const outDir = path.join(projectDir, 'dist');
+      const outDir = result.outDir;
       assertPublicPages(outDir);
       assertInternalOutput(outDir);
+    },
+    BUILD_TIMEOUT_MS,
+  );
+
+  it(
+    'fails a production build that uses the fixture snapshot',
+    async () => {
+      const projectDir = await copyProject();
+      await approveLegalCopy(projectDir);
+      const result = runAstroBuild(projectDir, {
+        KARAFT_PRODUCTION: 'true',
+        ETSY_SNAPSHOT: 'fixtures',
+      });
+
+      expect(result.status).not.toBe(0);
+      expect(result.output).toMatch(/cannot use the fixture snapshot/);
+      expect(
+        existsSync(path.join(result.outDir, 'pieces/speckled-latte-mug/index.html')),
+      ).toBe(false);
     },
     BUILD_TIMEOUT_MS,
   );
@@ -324,22 +397,42 @@ describe('production builds exclude internal pages', () => {
     async () => {
       const projectDir = await copyProject();
       await approveLegalCopy(projectDir);
-      const overlayPath = path.join(
-        projectDir,
-        'src/content/pieces/speckled-latte-mug.md',
-      );
-      const original = await readFile(overlayPath, 'utf8');
-      await writeFile(
-        overlayPath,
-        original
-          .replace('careConfirmedBy: owner\n', '')
-          .replace('careConfirmedAt: "2026-12-30"\n', ''),
-      );
-      const result = runAstroBuild(projectDir, { KARAFT_PRODUCTION: 'true' });
+      const snapshotPath = await writeFixtureCatalogSnapshot(projectDir);
+      const result = runAstroBuild(projectDir, {
+        KARAFT_PRODUCTION: 'true',
+        ETSY_SNAPSHOT: snapshotPath,
+      });
 
       expect(result.status).not.toBe(0);
-      expect(result.output).toMatch(/speckled-latte-mug/);
+      expect(result.output).toMatch(/speckled-latte-mug|pairs-demo-cup/);
       expect(result.output).toMatch(/careConfirmedBy: owner/);
+      expect(
+        existsSync(path.join(result.outDir, 'pieces/speckled-latte-mug/index.html')),
+      ).toBe(false);
+    },
+    BUILD_TIMEOUT_MS,
+  );
+
+  it(
+    'never renders speckled mug care claims in a production build of committed overlays',
+    async () => {
+      const projectDir = await copyProject();
+      await approveLegalCopy(projectDir);
+      const snapshotPath = await writeFixtureCatalogSnapshot(projectDir);
+      const result = runAstroBuild(projectDir, {
+        KARAFT_PRODUCTION: 'true',
+        ETSY_SNAPSHOT: snapshotPath,
+      });
+
+      expect(result.status).not.toBe(0);
+      const mugPage = path.join(
+        result.outDir,
+        'pieces/speckled-latte-mug/index.html',
+      );
+      if (existsSync(mugPage)) {
+        const html = readFileSync(mugPage, 'utf8');
+        expect(html).not.toMatch(/Food safe|Lead-free|Microwave safe|Dishwasher/i);
+      }
     },
     BUILD_TIMEOUT_MS,
   );
@@ -348,17 +441,6 @@ describe('production builds exclude internal pages', () => {
     'allows a non-production build when fixture care claims have no confirmation',
     async () => {
       const projectDir = await copyProject();
-      const overlayPath = path.join(
-        projectDir,
-        'src/content/pieces/speckled-latte-mug.md',
-      );
-      const original = await readFile(overlayPath, 'utf8');
-      await writeFile(
-        overlayPath,
-        original
-          .replace('careConfirmedBy: owner\n', '')
-          .replace('careConfirmedAt: "2026-12-30"\n', ''),
-      );
       const result = runAstroBuild(projectDir, {
         KARAFT_PRODUCTION: undefined,
         PROD: undefined,

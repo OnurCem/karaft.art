@@ -11,7 +11,9 @@ export const STUDIO_EYEBROW = 'IZMIR, TURKEY';
 
 export const STUDIO_HEADING = 'Studio & care';
 
-export const STUDIO_LEDE = STUDIO_META_DESCRIPTION;
+/** Hero intro keeps “look after” together with a non-breaking space. */
+export const STUDIO_LEDE =
+  'How our ceramics take shape and how to look\u00A0after the pieces you bring home.';
 
 /**
  * Swap this file when Onur supplies the Studio & Care hero photograph.

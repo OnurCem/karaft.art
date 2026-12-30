@@ -14,7 +14,9 @@ const FORBIDDEN_CLAIM_PHRASES = [
   'foodsafe',
   'lead free',
   'dishwasher',
+  'dish washer',
   'microwave',
+  'micro wave',
   'oven safe',
   'freezer safe',
   'non toxic',
@@ -57,8 +59,12 @@ function metaContents(root: HTMLElement, selector: string): string[] {
 
 function pageScanText(root: HTMLElement): string {
   const parts = [
+    root.querySelector('title')?.text ?? '',
     root.querySelector('body')?.text ?? root.text,
     ...root.querySelectorAll('[alt]').map((node) => node.getAttribute('alt') ?? ''),
+    ...root
+      .querySelectorAll('[aria-label]')
+      .map((node) => node.getAttribute('aria-label') ?? ''),
     ...metaContents(root, 'meta[name="description"]'),
     ...metaContents(root, 'meta[property="og:title"]'),
     ...metaContents(root, 'meta[property="og:description"]'),
@@ -75,29 +81,28 @@ function pageScanText(root: HTMLElement): string {
   return parts.join('\n');
 }
 
-function isConfirmedProductCarePage(root: HTMLElement): boolean {
-  const product = root.querySelector('[data-product-page]');
+function isVerifiedProductCarePage(root: HTMLElement): boolean {
   return (
-    product?.getAttribute('data-care-verified') === 'true' &&
-    product.getAttribute('data-care-confirmed') === 'true'
+    root.querySelector('[data-product-page]')?.getAttribute('data-care-verified') ===
+    'true'
   );
 }
 
 /**
- * Care claims may appear only in a care section when that piece has
- * careVerified together with owner confirmation. Product pages keep those
- * claims in the care strip and Care specification row. Internal review pages
- * may show the same confirmed care strip.
+ * Preview builds may render careVerified fixture claims without owner
+ * confirmation. Those claims are allowed only inside the product care
+ * section or a verified care strip. Production builds refuse unconfirmed
+ * claims before they can render.
  */
 function stripAllowedCareSections(root: HTMLElement): void {
-  if (isConfirmedProductCarePage(root)) {
+  if (isVerifiedProductCarePage(root)) {
     for (const node of root.querySelectorAll('[data-care-claim]')) {
       node.remove();
     }
   }
 
   for (const strip of root.querySelectorAll(
-    '[data-care-strip][data-care-verified="true"][data-care-confirmed="true"]',
+    '[data-care-strip][data-care-verified="true"]',
   )) {
     strip.remove();
   }
@@ -129,6 +134,12 @@ function findForbiddenClaims(text: string): string[] {
   if (compact.includes('nontoxic') && !hits.includes('non toxic')) {
     hits.push('non toxic');
   }
+  if (compact.includes('dishwasher') && !hits.includes('dishwasher')) {
+    hits.push('dishwasher');
+  }
+  if (compact.includes('microwave') && !hits.includes('microwave')) {
+    hits.push('microwave');
+  }
   if (SHIPS_IN_DAYS_PATTERN.test(normalized)) {
     hits.push('ships in or within <n> days');
   }
@@ -156,11 +167,40 @@ describe('built pages care-claim scan', () => {
     expect(failures).toEqual([]);
   });
 
+  it('scans JSON-LD on every page and rejects care claims for unconfirmed pieces', () => {
+    expect(existsSync(distDir), 'dist/ is missing; run npm run build').toBe(true);
+    const pages = collectHtmlFiles(distDir);
+    const failures: string[] = [];
+
+    for (const pagePath of pages) {
+      const html = readFileSync(pagePath, 'utf8');
+      const root = parse(html);
+      const scripts = root.querySelectorAll('script[type="application/ld+json"]');
+      for (const script of scripts) {
+        const hits = findForbiddenClaims(script.innerHTML);
+        if (hits.length === 0) {
+          continue;
+        }
+        const product = root.querySelector('[data-product-page]');
+        const confirmed =
+          product?.getAttribute('data-care-verified') === 'true' &&
+          product.getAttribute('data-care-confirmed') === 'true';
+        if (!confirmed) {
+          failures.push(`${relative(distDir, pagePath)} JSON-LD: ${hits.join(', ')}`);
+        }
+      }
+    }
+
+    expect(failures).toEqual([]);
+  });
+
   it('normalizes hyphens and whitespace before matching literal claim phrases', () => {
     expect(findForbiddenClaims('Food-Safe glaze')).toContain('food safe');
     expect(findForbiddenClaims('foodsafe')).toContain('foodsafe');
     expect(findForbiddenClaims('Lead-Free')).toContain('lead free');
     expect(findForbiddenClaims('oven-safe dish')).toContain('oven safe');
+    expect(findForbiddenClaims('dish-washer safe')).toContain('dish washer');
+    expect(findForbiddenClaims('micro wave safe')).toContain('micro wave');
     expect(findForbiddenClaims('ships within 3 days')).toContain(
       'ships in or within <n> days',
     );

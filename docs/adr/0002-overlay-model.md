@@ -15,7 +15,7 @@ Each published piece needs hand-written editorial data that Etsy does not provid
   - `glaze`, `specLine` (short spec line for cards)
   - `specifications`: capacity, clay and firing, and optional dimensions/weight overrides
   - `care`: `{ foodSafe, leadFree, microwaveSafe, dishwasherSafe }` booleans plus `careVerified: boolean` (default `false`). Care flags and any care wording render only when `careVerified: true`.
-  - `careConfirmedBy` and `careConfirmedAt`: optional owner confirmation. `careConfirmedBy` must be `owner` and `careConfirmedAt` must be an ISO date (`YYYY-MM-DD`) or ISO-8601 timestamp. Production builds fail, naming the piece, if `careVerified` is true or any food-safe, lead-free, microwave-safe or dishwasher-safe flag is true without both confirmation fields. Fixture overlays and non-production builds may omit them.
+  - `careConfirmedBy` and `careConfirmedAt`: optional owner confirmation. `careConfirmedBy` must be `owner` and `careConfirmedAt` must be a real ISO date (`YYYY-MM-DD`) or ISO-8601 timestamp; impossible dates such as `2026-02-31` are rejected. Production builds fail, naming the piece, if `careVerified` is true or any food-safe, lead-free, microwave-safe or dishwasher-safe flag is true without both confirmation fields. Fixture overlays and non-production builds may omit them.
   - `pairsWith`: list of slugs; `featured: boolean`; `sortOrder: number`
   - `imageRoles`: optional map of Etsy image ID to `front | rim | base | lifestyle`; without it roles follow photo rank in that order
   - `fulfillment`: optional verified label (`made-to-order`), only when verified

@@ -178,6 +178,15 @@ describe('piece overlay schema', () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it('rejects an impossible care confirmation date', () => {
+    const result = pieceOverlaySchema.safeParse({
+      ...validOverlay,
+      careConfirmedBy: 'owner',
+      careConfirmedAt: '2026-02-31',
+    });
+    expect(result.success).toBe(false);
+  });
 });
 
 describe('Etsy snapshot schema', () => {
