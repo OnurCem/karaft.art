@@ -3,6 +3,7 @@ import {
   collectionSchema,
   etsySnapshotListingSchema,
   etsySnapshotSchema,
+  createPieceOverlaySchema,
   pieceOverlaySchema,
 } from './index';
 
@@ -191,6 +192,17 @@ describe('piece overlay schema', () => {
       etsyShareSaveUrl: 'https://www.etsy.com/listing/1000001/fixture-mug',
     });
     expect(result.success).toBe(false);
+  });
+
+  it('names the piece in the inner buy-URL schema error', () => {
+    const result = createPieceOverlaySchema('fixture-mug').safeParse({
+      ...validOverlay,
+      etsyShareSaveUrl: 'https://karaftart.etsy.com/listing/1000002/other-mug',
+    });
+    expect(result.success).toBe(false);
+    expect(JSON.stringify(result.error?.issues ?? [])).toMatch(
+      /Piece fixture-mug \(listing 1000001\).*listing ID 1000002 does not match piece listing ID 1000001/,
+    );
   });
 
   it('rejects a buy-link override that contains a query or fragment', () => {

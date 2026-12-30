@@ -42,7 +42,7 @@ const priceSchema = z
 const shareSaveUrlSchema = z
   .url()
   .refine(isKaraftOverlayBuyUrl, {
-    message: `Must be an https URL on ${KARAFT_ETSY_HOST} with a /listing/<id>/ path and no query, fragment, userinfo or port`,
+    message: `Must be the canonical listing URL https://${KARAFT_ETSY_HOST}/listing/<id>/<slug> with no trailing slash, query, fragment, userinfo, port, encoding or extra segments`,
   });
 
 /**

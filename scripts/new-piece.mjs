@@ -14,6 +14,11 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { z } from 'astro/zod';
+import {
+  isKaraftOverlayBuyUrl,
+  KARAFT_ETSY_HOST,
+  overlayBuyUrlError,
+} from '../src/lib/etsy/share-save.ts';
 
 export const FIXTURE_SNAPSHOT_RELATIVE_PATH = 'data/fixtures/etsy-snapshot.json';
 export const LIVE_SNAPSHOT_RELATIVE_PATH = 'data/etsy/snapshot.json';
@@ -25,7 +30,6 @@ const DIGIT_ID_PATTERN = /^\d+$/;
 const PLACEHOLDER = 'TODO';
 const PIECE_CATEGORIES = ['mugs', 'cups', 'plates'];
 const IMAGE_ROLES = ['front', 'rim', 'base', 'lifestyle'];
-const KARAFT_ETSY_HOST = 'karaftart.etsy.com';
 
 const CATEGORY_KEYWORDS = [
   { category: 'plates', words: ['saucer', 'saucers', 'plate', 'plates'] },
@@ -75,7 +79,7 @@ export const writtenOverlaySchema = z
     etsyShareSaveUrl: z
       .url()
       .refine(isKaraftOverlayBuyUrl, {
-        message: `Must be an https URL on ${KARAFT_ETSY_HOST} with a /listing/<id>/ path and no query, fragment, userinfo or port`,
+        message: `Must be the canonical listing URL https://${KARAFT_ETSY_HOST}/listing/<id>/<slug> with no trailing slash, query, fragment, userinfo, port, encoding or extra segments`,
       })
       .optional(),
   })
@@ -84,11 +88,15 @@ export const writtenOverlaySchema = z
     if (!overlay.etsyShareSaveUrl) {
       return;
     }
-    const urlListingId = overlayBuyListingId(overlay.etsyShareSaveUrl);
-    if (urlListingId !== overlay.etsyListingId) {
+    const buyUrlError = overlayBuyUrlError({
+      piece: overlay.etsyListingId,
+      listingId: overlay.etsyListingId,
+      url: overlay.etsyShareSaveUrl,
+    });
+    if (buyUrlError) {
       context.addIssue({
         code: 'custom',
-        message: `etsyShareSaveUrl listing ID ${urlListingId ?? 'none'} does not match etsyListingId ${overlay.etsyListingId}`,
+        message: buyUrlError,
         path: ['etsyShareSaveUrl'],
       });
     }
@@ -105,45 +113,6 @@ export class NewPieceError extends Error {
     this.code = options.code ?? 'NEW_PIECE_FAILED';
     this.exitCode = options.exitCode ?? 1;
   }
-}
-
-/**
- * @param {unknown} value
- * @returns {boolean}
- */
-function isKaraftShareSaveUrl(value) {
-  if (typeof value !== 'string') {
-    return false;
-  }
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === 'https:' &&
-      url.hostname === KARAFT_ETSY_HOST &&
-      url.username === '' &&
-      url.password === '' &&
-      url.port === '' &&
-      !/^https:\/\/[^/?#]*:\d+/i.test(value)
-    );
-  } catch {
-    return false;
-  }
-}
-
-function overlayBuyListingId(value) {
-  try {
-    const match = /^\/listing\/(\d+)(?:\/|$)/.exec(new URL(value).pathname);
-    return match?.[1] ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function isKaraftOverlayBuyUrl(value) {
-  if (!isKaraftShareSaveUrl(value) || value.includes('?') || value.includes('#')) {
-    return false;
-  }
-  return overlayBuyListingId(value) !== null;
 }
 
 /**

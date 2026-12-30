@@ -10,6 +10,8 @@ const piecesDir = join(repoRoot, 'src/content/pieces');
 const piecesDistDir = join(distDir, 'pieces');
 
 const LISTING_PATH_PATTERN = /\/listing\/(\d+)(?:\/|$)/;
+const CANONICAL_LISTING_HREF =
+  /^https:\/\/karaftart\.etsy\.com\/listing\/\d+\/[A-Za-z0-9._~-]+$/;
 
 interface JsonLdOffer {
   url?: string;
@@ -60,9 +62,21 @@ describe('built buy links match each piece listing ID', () => {
       expect(existsSync(htmlPath), `${slug} product page is missing`).toBe(true);
       const root = parse(readFileSync(htmlPath, 'utf8'));
 
+      const availability = root
+        .querySelector('[data-product-page]')
+        ?.getAttribute('data-availability');
+      const purchasable =
+        availability === 'available' || availability === 'made-to-order';
       const buyLinks = root
         .querySelectorAll('a')
         .filter((link) => /buy on etsy/i.test(link.text));
+
+      if (purchasable) {
+        expect(
+          buyLinks.length,
+          `${slug} is purchasable and must render a Buy link`,
+        ).toBeGreaterThan(0);
+      }
 
       for (const link of buyLinks) {
         const href = link.getAttribute('href') ?? '';
@@ -70,6 +84,10 @@ describe('built buy links match each piece listing ID', () => {
           listingIdFromBuyUrl(href),
           `${slug} Buy href ${href} must contain listing ID ${listingId}`,
         ).toBe(listingId);
+        expect(
+          href,
+          `${slug} Buy href ${href} must be the canonical listing URL`,
+        ).toMatch(CANONICAL_LISTING_HREF);
       }
 
       for (const script of root.querySelectorAll(

@@ -29,7 +29,11 @@ export {
   type LegalEntry,
   type LegalSlug,
 } from './legal';
-export { pieceOverlaySchema, type PieceOverlay } from './overlay';
+export {
+  createPieceOverlaySchema,
+  pieceOverlaySchema,
+  type PieceOverlay,
+} from './overlay';
 export { pieceEntrySchema, type PieceEntryData } from './piece';
 export {
   etsySnapshotListingSchema,
