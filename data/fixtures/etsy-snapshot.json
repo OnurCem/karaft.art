@@ -1,0 +1,552 @@
+{
+  "shop_id": 90000001,
+  "generated_at": "2026-12-30T00:00:00.000Z",
+  "listings": [
+    {
+      "listing_id": 9000000001,
+      "shop_id": 90000001,
+      "title": "Speckled Latte Mug",
+      "description": "Synthetic fixture listing for Speckled Latte Mug. Not a live Etsy listing.",
+      "state": "active",
+      "quantity": 3,
+      "price": {
+        "amount": 4200,
+        "divisor": 100,
+        "currency_code": "USD"
+      },
+      "url": "https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug",
+      "images": [
+        {
+          "listing_image_id": 9100000001,
+          "rank": 1,
+          "url_fullxfull": "https://example.test/fixtures/9100000001.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "C4B094",
+          "local_path": "data/fixtures/media/9100000001.png"
+        },
+        {
+          "listing_image_id": 9100000002,
+          "rank": 2,
+          "url_fullxfull": "https://example.test/fixtures/9100000002.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "CCB89C",
+          "local_path": "data/fixtures/media/9100000002.png"
+        },
+        {
+          "listing_image_id": 9100000003,
+          "rank": 3,
+          "url_fullxfull": "https://example.test/fixtures/9100000003.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "D4C0A4",
+          "local_path": "data/fixtures/media/9100000003.png"
+        },
+        {
+          "listing_image_id": 9100000004,
+          "rank": 4,
+          "url_fullxfull": "https://example.test/fixtures/9100000004.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "DCC8AC",
+          "local_path": "data/fixtures/media/9100000004.png"
+        }
+      ],
+      "videos": [],
+      "item_weight": null,
+      "item_weight_unit": null,
+      "item_length": null,
+      "item_width": null,
+      "item_height": null,
+      "item_dimensions_unit": null,
+      "taxonomy_id": 1633,
+      "shop_section_id": 9001,
+      "tags": [
+        "mug",
+        "stoneware",
+        "speckled"
+      ],
+      "has_variations": false,
+      "is_private": false
+    },
+    {
+      "listing_id": 9000000002,
+      "shop_id": 90000001,
+      "title": "Umber Coffee Mug",
+      "description": "Synthetic fixture listing for Umber Coffee Mug. Not a live Etsy listing.",
+      "state": "active",
+      "quantity": 2,
+      "price": {
+        "amount": 4000,
+        "divisor": 100,
+        "currency_code": "USD"
+      },
+      "url": "https://karaftart.etsy.com/listing/9000000002/umber-coffee-mug",
+      "images": [
+        {
+          "listing_image_id": 9100000011,
+          "rank": 1,
+          "url_fullxfull": "https://example.test/fixtures/9100000011.png",
+          "full_width": 1200,
+          "full_height": 800,
+          "alt_text": null,
+          "hex_code": "5C3A2A",
+          "local_path": "data/fixtures/media/9100000011.png"
+        },
+        {
+          "listing_image_id": 9100000012,
+          "rank": 2,
+          "url_fullxfull": "https://example.test/fixtures/9100000012.png",
+          "full_width": 1200,
+          "full_height": 800,
+          "alt_text": null,
+          "hex_code": "644232",
+          "local_path": "data/fixtures/media/9100000012.png"
+        },
+        {
+          "listing_image_id": 9100000013,
+          "rank": 3,
+          "url_fullxfull": "https://example.test/fixtures/9100000013.png",
+          "full_width": 1200,
+          "full_height": 800,
+          "alt_text": null,
+          "hex_code": "6C4A3A",
+          "local_path": "data/fixtures/media/9100000013.png"
+        },
+        {
+          "listing_image_id": 9100000014,
+          "rank": 4,
+          "url_fullxfull": "https://example.test/fixtures/9100000014.png",
+          "full_width": 1200,
+          "full_height": 800,
+          "alt_text": null,
+          "hex_code": "745242",
+          "local_path": "data/fixtures/media/9100000014.png"
+        }
+      ],
+      "videos": [],
+      "item_weight": null,
+      "item_weight_unit": null,
+      "item_length": null,
+      "item_width": null,
+      "item_height": null,
+      "item_dimensions_unit": null,
+      "taxonomy_id": 1633,
+      "shop_section_id": 9001,
+      "tags": [
+        "mug",
+        "stoneware",
+        "umber"
+      ],
+      "has_variations": false,
+      "is_private": false
+    },
+    {
+      "listing_id": 9000000003,
+      "shop_id": 90000001,
+      "title": "Olive Dip Mug",
+      "description": "Synthetic fixture listing for Olive Dip Mug. Not a live Etsy listing.",
+      "state": "sold_out",
+      "quantity": 0,
+      "price": {
+        "amount": 4400,
+        "divisor": 100,
+        "currency_code": "USD"
+      },
+      "url": "https://karaftart.etsy.com/listing/9000000003/olive-dip-mug",
+      "images": [
+        {
+          "listing_image_id": 9100000021,
+          "rank": 1,
+          "url_fullxfull": "https://example.test/fixtures/9100000021.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "A8A484",
+          "local_path": "data/fixtures/media/9100000021.png"
+        },
+        {
+          "listing_image_id": 9100000022,
+          "rank": 2,
+          "url_fullxfull": "https://example.test/fixtures/9100000022.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "B0AC8C",
+          "local_path": "data/fixtures/media/9100000022.png"
+        },
+        {
+          "listing_image_id": 9100000023,
+          "rank": 3,
+          "url_fullxfull": "https://example.test/fixtures/9100000023.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "B8B494",
+          "local_path": "data/fixtures/media/9100000023.png"
+        },
+        {
+          "listing_image_id": 9100000024,
+          "rank": 4,
+          "url_fullxfull": "https://example.test/fixtures/9100000024.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "C0BC9C",
+          "local_path": "data/fixtures/media/9100000024.png"
+        }
+      ],
+      "videos": [],
+      "item_weight": null,
+      "item_weight_unit": null,
+      "item_length": null,
+      "item_width": null,
+      "item_height": null,
+      "item_dimensions_unit": null,
+      "taxonomy_id": 1633,
+      "shop_section_id": 9001,
+      "tags": [
+        "mug",
+        "stoneware",
+        "olive"
+      ],
+      "has_variations": false,
+      "is_private": false
+    },
+    {
+      "listing_id": 9000000004,
+      "shop_id": 90000001,
+      "title": "Honey Espresso Cup",
+      "description": "Synthetic fixture listing for Honey Espresso Cup. Not a live Etsy listing.",
+      "state": "active",
+      "quantity": 4,
+      "price": {
+        "amount": 2800,
+        "divisor": 100,
+        "currency_code": "USD"
+      },
+      "url": "https://karaftart.etsy.com/listing/9000000004/honey-espresso-cup",
+      "images": [
+        {
+          "listing_image_id": 9100000031,
+          "rank": 1,
+          "url_fullxfull": "https://example.test/fixtures/9100000031.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "C48C40",
+          "local_path": "data/fixtures/media/9100000031.png"
+        },
+        {
+          "listing_image_id": 9100000032,
+          "rank": 2,
+          "url_fullxfull": "https://example.test/fixtures/9100000032.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "CC9448",
+          "local_path": "data/fixtures/media/9100000032.png"
+        },
+        {
+          "listing_image_id": 9100000033,
+          "rank": 3,
+          "url_fullxfull": "https://example.test/fixtures/9100000033.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "D49C50",
+          "local_path": "data/fixtures/media/9100000033.png"
+        },
+        {
+          "listing_image_id": 9100000034,
+          "rank": 4,
+          "url_fullxfull": "https://example.test/fixtures/9100000034.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "DCA458",
+          "local_path": "data/fixtures/media/9100000034.png"
+        }
+      ],
+      "videos": [],
+      "item_weight": null,
+      "item_weight_unit": null,
+      "item_length": null,
+      "item_width": null,
+      "item_height": null,
+      "item_dimensions_unit": null,
+      "taxonomy_id": 1633,
+      "shop_section_id": 9002,
+      "tags": [
+        "cup",
+        "stoneware",
+        "honey"
+      ],
+      "has_variations": false,
+      "is_private": false
+    },
+    {
+      "listing_id": 9000000005,
+      "shop_id": 90000001,
+      "title": "Salt Tea Cup",
+      "description": "Synthetic fixture listing for Salt Tea Cup. Not a live Etsy listing.",
+      "state": "active",
+      "quantity": 5,
+      "price": {
+        "amount": 2900,
+        "divisor": 100,
+        "currency_code": "USD"
+      },
+      "url": "https://karaftart.etsy.com/listing/9000000005/salt-tea-cup",
+      "images": [
+        {
+          "listing_image_id": 9100000041,
+          "rank": 1,
+          "url_fullxfull": "https://example.test/fixtures/9100000041.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "D6CEBE",
+          "local_path": "data/fixtures/media/9100000041.png"
+        },
+        {
+          "listing_image_id": 9100000042,
+          "rank": 2,
+          "url_fullxfull": "https://example.test/fixtures/9100000042.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "DED6C6",
+          "local_path": "data/fixtures/media/9100000042.png"
+        },
+        {
+          "listing_image_id": 9100000043,
+          "rank": 3,
+          "url_fullxfull": "https://example.test/fixtures/9100000043.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "E6DECE",
+          "local_path": "data/fixtures/media/9100000043.png"
+        },
+        {
+          "listing_image_id": 9100000044,
+          "rank": 4,
+          "url_fullxfull": "https://example.test/fixtures/9100000044.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "EEE6D6",
+          "local_path": "data/fixtures/media/9100000044.png"
+        }
+      ],
+      "videos": [],
+      "item_weight": null,
+      "item_weight_unit": null,
+      "item_length": null,
+      "item_width": null,
+      "item_height": null,
+      "item_dimensions_unit": null,
+      "taxonomy_id": 1633,
+      "shop_section_id": 9002,
+      "tags": [
+        "cup",
+        "stoneware",
+        "salt"
+      ],
+      "has_variations": false,
+      "is_private": false
+    },
+    {
+      "listing_id": 9000000007,
+      "shop_id": 90000001,
+      "title": "Sage Side Plate",
+      "description": "Synthetic fixture listing for Sage Side Plate. Not a live Etsy listing.",
+      "state": "active",
+      "quantity": 2,
+      "price": {
+        "amount": 3400,
+        "divisor": 100,
+        "currency_code": "USD"
+      },
+      "url": "https://karaftart.etsy.com/listing/9000000007/sage-side-plate",
+      "images": [
+        {
+          "listing_image_id": 9100000071,
+          "rank": 1,
+          "url_fullxfull": "https://example.test/fixtures/9100000071.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "8A9680",
+          "local_path": "data/fixtures/media/9100000071.png"
+        },
+        {
+          "listing_image_id": 9100000072,
+          "rank": 2,
+          "url_fullxfull": "https://example.test/fixtures/9100000072.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "929E88",
+          "local_path": "data/fixtures/media/9100000072.png"
+        },
+        {
+          "listing_image_id": 9100000073,
+          "rank": 3,
+          "url_fullxfull": "https://example.test/fixtures/9100000073.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "9AA690",
+          "local_path": "data/fixtures/media/9100000073.png"
+        },
+        {
+          "listing_image_id": 9100000074,
+          "rank": 4,
+          "url_fullxfull": "https://example.test/fixtures/9100000074.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "A2AE98",
+          "local_path": "data/fixtures/media/9100000074.png"
+        }
+      ],
+      "videos": [],
+      "item_weight": null,
+      "item_weight_unit": null,
+      "item_length": null,
+      "item_width": null,
+      "item_height": null,
+      "item_dimensions_unit": null,
+      "taxonomy_id": 1634,
+      "shop_section_id": 9003,
+      "tags": [
+        "plate",
+        "stoneware",
+        "sage"
+      ],
+      "has_variations": false,
+      "is_private": false
+    },
+    {
+      "listing_id": 9000000008,
+      "shop_id": 90000001,
+      "title": "Oat Stoneware Saucer",
+      "description": "Synthetic fixture listing for Oat Stoneware Saucer. Not a live Etsy listing.",
+      "state": "sold_out",
+      "quantity": 0,
+      "price": null,
+      "url": "https://karaftart.etsy.com/listing/9000000008/oat-stoneware-saucer",
+      "images": [
+        {
+          "listing_image_id": 9100000081,
+          "rank": 1,
+          "url_fullxfull": "https://example.test/fixtures/9100000081.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "BCA484",
+          "local_path": "data/fixtures/media/9100000081.png"
+        },
+        {
+          "listing_image_id": 9100000082,
+          "rank": 2,
+          "url_fullxfull": "https://example.test/fixtures/9100000082.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "C4AC8C",
+          "local_path": "data/fixtures/media/9100000082.png"
+        },
+        {
+          "listing_image_id": 9100000083,
+          "rank": 3,
+          "url_fullxfull": "https://example.test/fixtures/9100000083.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "CCB494",
+          "local_path": "data/fixtures/media/9100000083.png"
+        },
+        {
+          "listing_image_id": 9100000084,
+          "rank": 4,
+          "url_fullxfull": "https://example.test/fixtures/9100000084.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "D4BC9C",
+          "local_path": "data/fixtures/media/9100000084.png"
+        }
+      ],
+      "videos": [],
+      "item_weight": null,
+      "item_weight_unit": null,
+      "item_length": null,
+      "item_width": null,
+      "item_height": null,
+      "item_dimensions_unit": null,
+      "taxonomy_id": 1634,
+      "shop_section_id": 9003,
+      "tags": [
+        "saucer",
+        "plate",
+        "stoneware",
+        "oat"
+      ],
+      "has_variations": false,
+      "is_private": false
+    },
+    {
+      "listing_id": 9000000009,
+      "shop_id": 90000001,
+      "title": "Synthetic Unlisted Cup",
+      "description": "Synthetic fixture listing for Synthetic Unlisted Cup. Not a live Etsy listing.",
+      "state": "active",
+      "quantity": 1,
+      "price": {
+        "amount": 2600,
+        "divisor": 100,
+        "currency_code": "USD"
+      },
+      "url": "https://karaftart.etsy.com/listing/9000000009/synthetic-unlisted-cup",
+      "images": [
+        {
+          "listing_image_id": 9100000091,
+          "rank": 1,
+          "url_fullxfull": "https://example.test/fixtures/9100000091.png",
+          "full_width": 1200,
+          "full_height": 900,
+          "alt_text": null,
+          "hex_code": "78808C",
+          "local_path": "data/fixtures/media/9100000091.png"
+        }
+      ],
+      "videos": [],
+      "item_weight": null,
+      "item_weight_unit": null,
+      "item_length": null,
+      "item_width": null,
+      "item_height": null,
+      "item_dimensions_unit": null,
+      "taxonomy_id": 1633,
+      "shop_section_id": 9002,
+      "tags": [
+        "cup",
+        "stoneware",
+        "synthetic"
+      ],
+      "has_variations": false,
+      "is_private": false
+    }
+  ],
+  "retired_listing_ids": [
+    9000000006
+  ]
+}
