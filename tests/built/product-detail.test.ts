@@ -167,7 +167,7 @@ describe('built product detail pages', () => {
     expect(html).not.toMatch(/og:image[^>]+9100000101/);
     expect(
       root.querySelector('meta[property="og:image:alt"]')?.getAttribute('content'),
-    ).toBe('Karaft Art — handmade stoneware from Izmir, Turkey');
+    ).toBe('Karaft Art — handmade ceramics from Izmir, Turkey');
   });
 
   it('shows the snapshot USD price, gallery, story, specs, care strip, and pairs on the available fixture', () => {

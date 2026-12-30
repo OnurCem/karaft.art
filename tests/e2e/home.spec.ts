@@ -25,7 +25,7 @@ for (const viewport of [
       await page.goto('/');
 
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-        'Wheel-thrown stoneware for everyday rituals.',
+        'Wheel-thrown ceramics for everyday rituals.',
       );
       await expect(
         page.getByRole('link', { name: 'Explore the Collection' }),
@@ -106,7 +106,7 @@ for (const viewport of [
       mkdirSync(screenshotDir, { recursive: true });
       await page.goto('/');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-        'Wheel-thrown stoneware for everyday rituals.',
+        'Wheel-thrown ceramics for everyday rituals.',
       );
       const pageHeight = await page.evaluate(() => document.body.scrollHeight);
       for (let offset = 0; offset < pageHeight; offset += 600) {

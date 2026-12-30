@@ -1,5 +1,5 @@
 ---
-title: Handmade stoneware mugs
+title: Handmade ceramic mugs
 intro: Wheel-thrown mugs for slow coffees, generous lattes, and everyday tea. Explore speckled clay and glazes inspired by the colours of earth and stone.
 faqHeading: Mug FAQ
 buyingGuide:
@@ -9,7 +9,7 @@ buyingGuide:
     - title: Sizing & shape
       body: Think about what you pour most often. A 300 ml mug is a comfortable starting point for filter coffee or a small tea. Choose around 350 ml if you add a good amount of milk, or if you want room for foam without filling the mug to the rim. Listing capacities describe the vessel, and a comfortable serving will usually be a little smaller.
     - title: Warmth & feel
-      body: Stoneware takes a moment to warm through. A quick rinse with warm water before pouring can help bring a cool mug closer to the temperature of your drink. A broader opening gives a latte more room for foam, while a narrower shape leaves less surface exposed. Check the diameter and weight if you prefer a light mug or want a shape that fits under an espresso machine.
+      body: A ceramic mug takes a moment to warm through. A quick rinse with warm water before pouring can help bring a cool mug closer to the temperature of your drink. A broader opening gives a latte more room for foam, while a narrower shape leaves less surface exposed. Check the diameter and weight if you prefer a light mug or want a shape that fits under an espresso machine.
     - title: Clay & glaze
       body: Look at the rim, handle, and foot in the listing photos. Speckled clay can add tiny flecks to a pale glaze, and the colour may deepen where the glaze collects. A gloss finish reflects more light, while satin glaze tends to read softer. An exposed clay foot gives the piece a different feel from the glazed body. Glaze colour can also look warmer or cooler in different rooms.
     - title: Finding a set

@@ -28,7 +28,8 @@ describe('interim brand SVG sources', () => {
     const svg = readFileSync(join(repoRoot, 'brand/og-default.svg'), 'utf8');
     expect(svg).toContain('Interim wordmark OG image');
     expect(svg).toContain('Karaft Art');
-    expect(svg).toContain('Handmade stoneware from Izmir, Turkey.');
+    expect(svg).toContain('Handmade ceramics from Izmir, Turkey.');
+    expect(svg).not.toMatch(/stoneware/i);
     expect(svg).toContain('karaft.art');
     expect(svg).toContain('width="1200"');
     expect(svg).toContain('height="630"');

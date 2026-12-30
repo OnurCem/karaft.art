@@ -14,8 +14,8 @@ export const HOME_DOCUMENT_TITLE = 'Home · Karaft Art';
 export const HOME_META_DESCRIPTION =
   'Small-batch ceramic mugs, cups, and plates crafted in Izmir, Turkey.';
 
-export const HOME_HERO_EYEBROW = 'SMALL-BATCH STONEWARE · IZMIR';
-export const HOME_HERO_HEADING_LEAD = 'Wheel-thrown stoneware for ';
+export const HOME_HERO_EYEBROW = 'SMALL-BATCH CERAMICS · IZMIR';
+export const HOME_HERO_HEADING_LEAD = 'Wheel-thrown ceramics for ';
 export const HOME_HERO_HEADING_EMPHASIS = 'everyday rituals.';
 export const HOME_HERO_SUBTEXT = HOME_META_DESCRIPTION;
 export const HOME_HERO_CTA_LABEL = 'Explore the Collection';
@@ -28,7 +28,7 @@ export const HOME_STUDIO_EYEBROW = 'STUDIO & CARE';
 export const HOME_STUDIO_HEADING = 'Made slowly, used every day.';
 /** Design-board teaser body from PDF p.3 and p.4. */
 export const HOME_STUDIO_BODY =
-  'Get to know the clay, the making process, and how to care for your stoneware.';
+  'Get to know the clay, the making process, and how to care for your ceramics.';
 export const HOME_STUDIO_LINK_LABEL = 'Visit the studio →';
 export const HOME_STUDIO_HREF = '/studio-and-care/';
 export const HOME_STUDIO_IMAGE_ALT =

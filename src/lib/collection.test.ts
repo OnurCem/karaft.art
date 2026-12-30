@@ -64,8 +64,8 @@ describe('pieceCountLabel', () => {
 
 describe('collection metadata helpers', () => {
   it('builds a unique document title and FAQ heading', () => {
-    expect(collectionDocumentTitle('Handmade stoneware mugs')).toBe(
-      'Handmade stoneware mugs · Karaft Art',
+    expect(collectionDocumentTitle('Handmade ceramic mugs')).toBe(
+      'Handmade ceramic mugs · Karaft Art',
     );
     expect(collectionFaqHeading('mugs', 'Mug FAQ')).toBe('Mug FAQ');
     expect(collectionFaqHeading('cups', undefined)).toBe('Cups FAQ');

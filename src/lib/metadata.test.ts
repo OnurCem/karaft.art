@@ -14,7 +14,7 @@ describe('document metadata helpers', () => {
   it('keeps the default OG image on the studio asset', () => {
     expect(DEFAULT_OG_IMAGE).toBe('/og-default.png');
     expect(DEFAULT_OG_IMAGE_ALT).toBe(
-      'Karaft Art — handmade stoneware from Izmir, Turkey',
+      'Karaft Art — handmade ceramics from Izmir, Turkey',
     );
   });
 });
