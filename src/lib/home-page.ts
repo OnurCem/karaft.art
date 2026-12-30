@@ -1,4 +1,4 @@
-import { getCollection, getEntry } from 'astro:content';
+import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import {
   assertCollectionCopy,
   isKaraftProductionBuild,
@@ -9,11 +9,54 @@ import {
   currentHomeCopy,
   pieceCoverImage,
   pieceLifestyleImage,
-  selectCollectionCardPieces,
-  selectHeroPiece,
-  selectKilnPieces,
+  resolveHomeCatalog,
+  type HomeCollectionCardSlot,
+  type HomeHeroSlot,
 } from './home';
 import { COLLECTION_SLUGS } from './schemas/ids';
+
+type PublishedPiece = CollectionEntry<'pieces'>;
+
+function heroImageFor(slot: HomeHeroSlot<PublishedPiece>) {
+  switch (slot.kind) {
+    case 'featured':
+    case 'catalog': {
+      const image = pieceLifestyleImage(slot.piece.data.images);
+      if (!image) {
+        return { kind: 'neutral' as const };
+      }
+      return { kind: slot.kind, piece: slot.piece, image };
+    }
+    case 'neutral':
+      return { kind: 'neutral' as const };
+    default: {
+      const exhaustive: never = slot;
+      throw new Error(`Unhandled hero slot: ${String(exhaustive)}`);
+    }
+  }
+}
+
+function collectionCardFor(
+  slug: CollectionSlug,
+  slot: HomeCollectionCardSlot<PublishedPiece>,
+) {
+  switch (slot.kind) {
+    case 'available':
+    case 'sold-out': {
+      const image = pieceCoverImage(slot.piece.data.images);
+      if (!image) {
+        return { slug, kind: 'neutral' as const };
+      }
+      return { slug, kind: slot.kind, piece: slot.piece, image };
+    }
+    case 'neutral':
+      return { slug, kind: 'neutral' as const };
+    default: {
+      const exhaustive: never = slot;
+      throw new Error(`Unhandled collection card slot: ${String(exhaustive)}`);
+    }
+  }
+}
 
 export async function loadHomePage() {
   assertHomeCopy(currentHomeCopy(), {
@@ -40,34 +83,16 @@ export async function loadHomePage() {
   }
 
   const pieces = await getCollection('pieces');
-  const heroPiece = selectHeroPiece(pieces);
-  if (!heroPiece) {
-    throw new Error(
-      'Home hero needs an available featured non-mature piece with an image.',
-    );
+  const resolved = resolveHomeCatalog(pieces);
+  for (const warning of resolved.warnings) {
+    console.warn(warning);
   }
-
-  const heroImage = pieceLifestyleImage(heroPiece.data.images);
-  if (!heroImage) {
-    throw new Error(`Home hero piece "${heroPiece.id}" is missing an image.`);
-  }
-
-  const selectedCollectionCards = selectCollectionCardPieces(pieces);
-  const collectionCards = COLLECTION_SLUGS.map((slug: CollectionSlug) => {
-    const piece = selectedCollectionCards[slug];
-    const image = pieceCoverImage(piece.data.images);
-    if (!image) {
-      throw new Error(
-        `Home collection card for "${slug}" is missing an image on "${piece.id}".`,
-      );
-    }
-    return { slug, piece, image };
-  });
 
   return {
-    heroPiece,
-    heroImage,
-    collectionCards,
-    kilnPieces: selectKilnPieces(pieces),
+    hero: heroImageFor(resolved.hero),
+    collectionCards: COLLECTION_SLUGS.map((slug) =>
+      collectionCardFor(slug, resolved.collectionCards[slug]),
+    ),
+    kilnPieces: resolved.kilnPieces,
   };
 }

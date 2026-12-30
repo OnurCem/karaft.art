@@ -28,7 +28,7 @@ import {
 import { loadHomePage } from '../lib/home-page';
 import { COLLECTION_PAGE_META } from '../lib/collection';
 
-const { heroPiece, heroImage, collectionCards, kilnPieces } = await loadHomePage();
+const { hero, collectionCards, kilnPieces } = await loadHomePage();
 ---
 
 <BaseLayout
@@ -58,19 +58,26 @@ const { heroPiece, heroImage, collectionCards, kilnPieces } = await loadHomePage
         <Button href={HOME_HERO_CTA_HREF}>{HOME_HERO_CTA_LABEL}</Button>
       </div>
       <div class="home-hero__media">
-        <div class="media-frame home-hero__frame">
-          <Image
-            src={heroImage.src}
-            alt={heroImage.alt}
-            width={heroImage.src.width}
-            height={heroImage.src.height}
-            fit="contain"
-            loading="eager"
-            fetchpriority="high"
-            decoding="sync"
-            data-hero-image
-            data-piece-slug={heroPiece.id}
-          />
+        <div
+          class="media-frame home-hero__frame"
+          data-hero-fallback={hero.kind === 'neutral' ? 'neutral' : undefined}
+        >
+          {
+            hero.kind === 'neutral' ? null : (
+              <Image
+                src={hero.image.src}
+                alt={hero.image.alt}
+                width={hero.image.src.width}
+                height={hero.image.src.height}
+                fit="contain"
+                loading="eager"
+                fetchpriority="high"
+                decoding="sync"
+                data-hero-image
+                data-piece-slug={hero.piece.id}
+              />
+            )
+          }
         </div>
       </div>
     </section>
@@ -83,27 +90,34 @@ const { heroPiece, heroImage, collectionCards, kilnPieces } = await loadHomePage
       <h2 id="home-collections-heading">{HOME_COLLECTIONS_HEADING}</h2>
       <ul class="home-collections__grid">
         {
-          collectionCards.map(({ slug, piece, image }) => (
+          collectionCards.map((card) => (
             <li>
               <a
                 class="collection-card"
-                href={COLLECTION_PAGE_META[slug].path}
-                data-collection-card={slug}
-                data-piece-slug={piece.id}
+                href={COLLECTION_PAGE_META[card.slug].path}
+                data-collection-card={card.slug}
+                data-piece-slug={card.kind === 'neutral' ? undefined : card.piece.id}
+                data-collection-fallback={
+                  card.kind === 'available' ? undefined : card.kind
+                }
               >
                 <div class="media-frame collection-card__frame">
-                  <Image
-                    src={image.src}
-                    alt={image.alt}
-                    width={image.src.width}
-                    height={image.src.height}
-                    fit="contain"
-                    loading="lazy"
-                    decoding="async"
-                  />
+                  {
+                    card.kind === 'neutral' ? null : (
+                      <Image
+                        src={card.image.src}
+                        alt={card.image.alt}
+                        width={card.image.src.width}
+                        height={card.image.src.height}
+                        fit="contain"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )
+                  }
                 </div>
                 <h3 class="collection-card__title">
-                  <span>{HOME_COLLECTION_CARD_LABELS[slug]}</span>
+                  <span>{HOME_COLLECTION_CARD_LABELS[card.slug]}</span>
                   <span aria-hidden="true">→</span>
                 </h3>
               </a>

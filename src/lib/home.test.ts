@@ -6,8 +6,11 @@ import {
   findHomeTodoPlaceholders,
   isHomeEligiblePiece,
   pieceLifestyleImage,
+  resolveHomeCatalog,
   selectCollectionCardPiece,
+  selectCollectionCardSlot,
   selectHeroPiece,
+  selectHeroSlot,
   selectKilnPieces,
   type HomePiece,
 } from './home';
@@ -146,6 +149,126 @@ describe('home piece selection', () => {
     expect(pieceLifestyleImage(speckled?.data.images ?? [])?.alt).toBe(
       'mug lifestyle',
     );
+  });
+
+  it('falls back to a catalog piece and hides the kiln when every featured piece is sold out', () => {
+    const soldOutFeatured = catalog.map((entry) =>
+      entry.data.featured
+        ? {
+            ...entry,
+            data: { ...entry.data, availability: 'sold-out' as const },
+          }
+        : entry,
+    );
+
+    const resolved = resolveHomeCatalog(soldOutFeatured);
+    expect(resolved.kilnPieces).toEqual([]);
+    expect(resolved.hero).toEqual({
+      kind: 'catalog',
+      piece: soldOutFeatured.find((entry) => entry.id === 'clay-tumbler'),
+    });
+    expect(resolved.hero.kind === 'catalog' && resolved.hero.piece.data.mature).toBe(
+      false,
+    );
+    expect(resolved.warnings.some((warning) => /fell back to catalog piece/.test(warning))).toBe(
+      true,
+    );
+    expect(resolved.warnings.some((warning) => /Fresh from the kiln/.test(warning))).toBe(
+      true,
+    );
+  });
+
+  it('uses a neutral hero and hides the kiln when no eligible piece remains', () => {
+    const matureOrSoldOut = catalog.map((entry) => ({
+      ...entry,
+      data: {
+        ...entry.data,
+        availability: 'sold-out' as const,
+        mature: entry.id === 'synthetic-mature-cup' ? true : entry.data.mature,
+      },
+    }));
+
+    const resolved = resolveHomeCatalog(matureOrSoldOut);
+    expect(resolved.hero).toEqual({ kind: 'neutral' });
+    expect(resolved.kilnPieces).toEqual([]);
+    expect(resolved.warnings.some((warning) => /neutral brand frame/.test(warning))).toBe(
+      true,
+    );
+  });
+
+  it('uses a sold-out non-mature image when a category has no available piece', () => {
+    const platesSoldOut = catalog.map((entry) =>
+      entry.data.category === 'plates'
+        ? {
+            ...entry,
+            data: { ...entry.data, availability: 'sold-out' as const },
+          }
+        : entry,
+    );
+
+    const slot = selectCollectionCardSlot(platesSoldOut, 'plates');
+    expect(slot.kind).toBe('sold-out');
+    if (slot.kind === 'sold-out') {
+      expect(slot.piece.id).toBe('sage-side-plate');
+      expect(slot.piece.data.mature).toBe(false);
+    }
+
+    const resolved = resolveHomeCatalog(platesSoldOut);
+    expect(
+      resolved.warnings.some((warning) =>
+        /plates" fell back to sold-out piece "sage-side-plate"/.test(warning),
+      ),
+    ).toBe(true);
+  });
+
+  it('uses a neutral collection card when a category has no non-mature image', () => {
+    const matureOnlyPlates = [
+      ...catalog.filter((entry) => entry.data.category !== 'plates'),
+      piece('synthetic-mature-plate', {
+        category: 'plates',
+        mature: true,
+        featured: true,
+        sortOrder: 0,
+      }),
+    ];
+
+    expect(selectCollectionCardSlot(matureOnlyPlates, 'plates')).toEqual({
+      kind: 'neutral',
+    });
+    const resolved = resolveHomeCatalog(matureOnlyPlates);
+    expect(resolved.collectionCards.plates).toEqual({ kind: 'neutral' });
+    expect(
+      resolved.warnings.some((warning) =>
+        /plates" used the neutral frame/.test(warning),
+      ),
+    ).toBe(true);
+  });
+
+  it('never leaks a mature piece through hero, kiln, or collection-card fallbacks', () => {
+    const matureOnly = [
+      piece('synthetic-mature-cup', {
+        category: 'cups',
+        featured: true,
+        mature: true,
+        sortOrder: 0,
+      }),
+      piece('synthetic-mature-sold-out-mug', {
+        category: 'mugs',
+        availability: 'sold-out',
+        featured: true,
+        mature: true,
+        sortOrder: 0,
+      }),
+    ];
+
+    const resolved = resolveHomeCatalog(matureOnly);
+    expect(resolved.hero).toEqual({ kind: 'neutral' });
+    expect(resolved.kilnPieces).toEqual([]);
+    expect(resolved.collectionCards.mugs).toEqual({ kind: 'neutral' });
+    expect(resolved.collectionCards.cups).toEqual({ kind: 'neutral' });
+    expect(resolved.collectionCards.plates).toEqual({ kind: 'neutral' });
+    expect(selectHeroSlot(matureOnly)).toEqual({ kind: 'neutral' });
+    expect(JSON.stringify(resolved)).not.toContain('synthetic-mature');
   });
 });
 

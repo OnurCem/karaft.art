@@ -265,7 +265,7 @@ describe('built home page', () => {
     );
   });
 
-  it('sends every Etsy link on the home page to https://karaftart.etsy.com', () => {
+  it('keeps every Etsy href on the exact shop URL or a Share and Save listing URL', () => {
     const { root } = readHome();
     const etsyLinks = root
       .querySelectorAll('a[href]')
@@ -274,7 +274,21 @@ describe('built home page', () => {
 
     expect(etsyLinks.length).toBeGreaterThan(0);
     for (const href of etsyLinks) {
-      expect(href.startsWith('https://karaftart.etsy.com')).toBe(true);
+      const url = new URL(href);
+      expect(url.protocol).toBe('https:');
+      expect(url.hostname).toBe('karaftart.etsy.com');
+      expect(url.username).toBe('');
+      expect(url.password).toBe('');
+      expect(url.port).toBe('');
+      expect(url.search).toBe('');
+      expect(url.hash).toBe('');
+      if (href === 'https://karaftart.etsy.com') {
+        expect(url.pathname === '/' || url.pathname === '').toBe(true);
+        continue;
+      }
+      expect(href).toMatch(
+        /^https:\/\/karaftart\.etsy\.com\/listing\/\d+\/[a-z0-9-]+$/,
+      );
     }
   });
 });
