@@ -13,6 +13,7 @@ dist/
 # Build-local Etsy snapshot and media cache
 data/etsy/
 data/media/
+data/media.bak/
 .cache/
 
 # Logs

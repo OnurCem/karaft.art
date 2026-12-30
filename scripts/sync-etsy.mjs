@@ -35,8 +35,10 @@ export const REQUEST_TIMEOUT_MS = 15_000;
 export const MEDIA_ASPECT = 3 / 2;
 export const RATIO_TOLERANCE = 0.01;
 export const MAX_MEDIA_REDIRECTS = 5;
-export const MAX_ACTIVE_PAGES = 50;
+/** Fixed discovery page cap. Does not grow with `count`. */
+export const MAX_ACTIVE_PAGES = 100;
 export const KARAFT_ETSY_HOST = 'karaftart.etsy.com';
+export const SWAP_JOURNAL_NAME = 'swap-journal.json';
 
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
 const DIGIT_ID_PATTERN = /^\d+$/;
@@ -100,12 +102,29 @@ export function isAllowedEtsyUrl(value) {
     return false;
   }
 
-  if (parsed.username !== '' || parsed.password !== '' || parsed.port !== '') {
+  if (urlHasUserinfoOrPort(value, parsed)) {
     return false;
   }
 
   const host = parsed.hostname.toLowerCase();
   return host === 'etsy.com' || host.endsWith('.etsy.com');
+}
+
+/**
+ * Reject userinfo and any explicit port, including the default `:443`,
+ * which `URL` normalizes away.
+ *
+ * @param {string} value
+ * @param {URL} parsed
+ * @returns {boolean}
+ */
+function urlHasUserinfoOrPort(value, parsed) {
+  return (
+    parsed.username !== '' ||
+    parsed.password !== '' ||
+    parsed.port !== '' ||
+    /^https:\/\/[^/?#]*:\d+/i.test(value)
+  );
 }
 
 /**
@@ -130,9 +149,7 @@ export function isKaraftShareSaveUrl(value) {
   return (
     parsed.protocol === 'https:' &&
     parsed.hostname === KARAFT_ETSY_HOST &&
-    parsed.username === '' &&
-    parsed.password === '' &&
-    parsed.port === ''
+    !urlHasUserinfoOrPort(value, parsed)
   );
 }
 
@@ -158,10 +175,7 @@ export function isAllowedMediaUrl(value) {
   if (parsed.protocol !== 'https:') {
     return false;
   }
-  if (parsed.username !== '' || parsed.password !== '' || parsed.port !== '') {
-    return false;
-  }
-  if (/^https:\/\/[^/?#]*:\d+/i.test(value)) {
+  if (urlHasUserinfoOrPort(value, parsed)) {
     return false;
   }
 
@@ -222,7 +236,10 @@ export const syncListingSchema = z
     shop_id: z.string().regex(DIGIT_ID_PATTERN),
     title: z
       .string()
-      .refine((value) => value.trim().length > 0, 'Title must contain non-whitespace characters'),
+      .refine(
+        (value) => hasVisibleTitle(value),
+        'Title must contain visible characters after removing whitespace, controls and zero-width marks',
+      ),
     description: z.string(),
     state: z.enum(['active', 'sold_out']),
     quantity: z.number().int().nonnegative(),
@@ -318,6 +335,17 @@ export const syncSnapshotSchema = z
       }
     }
   });
+
+const INVISIBLE_TITLE_PATTERN =
+  /[\u0000-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u2800\uFEFF]/g;
+
+/**
+ * @param {string} value
+ * @returns {boolean}
+ */
+export function hasVisibleTitle(value) {
+  return value.replace(INVISIBLE_TITLE_PATTERN, '').trim().length > 0;
+}
 
 /**
  * @param {unknown} snapshot
@@ -699,10 +727,7 @@ export async function discoverActiveListingIds(client, shopId) {
 
   while (offset < total) {
     pages += 1;
-    const pageBudget = Number.isFinite(total)
-      ? Math.max(MAX_ACTIVE_PAGES, Math.ceil(total / ACTIVE_PAGE_SIZE) + 2)
-      : MAX_ACTIVE_PAGES;
-    if (pages > pageBudget) {
+    if (pages > MAX_ACTIVE_PAGES) {
       throw new SyncError('Active listing discovery exceeded the pagination guard.', {
         code: 'INCOMPLETE_PAGE',
       });
@@ -725,12 +750,12 @@ export async function discoverActiveListingIds(client, shopId) {
       });
     }
 
-    total = Number(payload.count);
-    if (!Number.isInteger(total) || total < 0) {
+    if (typeof payload.count !== 'number' || !Number.isInteger(payload.count) || payload.count < 0) {
       throw new SyncError('Active listing discovery returned an invalid count.', {
         code: 'INCOMPLETE_PAGE',
       });
     }
+    total = payload.count;
 
     for (const listing of payload.results) {
       ids.push(toDigitId(listing?.listing_id));
@@ -850,6 +875,12 @@ export function mapApiListing(raw, expectedShopId) {
   }
 
   const state = typeof raw.state === 'string' ? raw.state : '';
+  if (typeof raw.is_private !== 'boolean') {
+    throw new SyncError(
+      `Listing ${listingId} is missing a boolean is_private flag.`,
+      { code: 'VALIDATION_FAILED' },
+    );
+  }
   if (raw.is_private === true) {
     return { kind: 'nonpublic', listingId, state: 'private' };
   }
@@ -1187,49 +1218,224 @@ export function printSyncReport(report, log) {
 }
 
 /**
+ * @param {string} snapshotPath
+ * @returns {string}
+ */
+function swapJournalPath(snapshotPath) {
+  return path.join(path.dirname(snapshotPath), SWAP_JOURNAL_NAME);
+}
+
+/**
+ * @param {string} journalPath
+ * @param {Record<string, unknown>} state
+ */
+async function writeSwapJournal(journalPath, state) {
+  await mkdir(path.dirname(journalPath), { recursive: true });
+  await writeFile(journalPath, `${JSON.stringify(state)}\n`, 'utf8');
+}
+
+/**
+ * Restore an interrupted snapshot/media swap. Backups are deleted only after
+ * the live snapshot is present and readable.
+ *
+ * @param {object} paths
+ * @param {string} paths.snapshotPath
+ * @param {string} paths.mediaDir
+ * @param {string} paths.stagingDir
+ */
+export async function recoverInterruptedSwap(paths) {
+  const snapshotBackup = `${paths.snapshotPath}.bak`;
+  const mediaBackup = `${paths.mediaDir}.bak`;
+  const journalPath = swapJournalPath(paths.snapshotPath);
+
+  /** @type {Record<string, unknown> | null} */
+  let journal = null;
+  try {
+    journal = JSON.parse(await readFile(journalPath, 'utf8'));
+  } catch (error) {
+    if (!isNotFoundError(error)) {
+      throw error;
+    }
+  }
+
+  const liveSnapshot = existsSync(paths.snapshotPath);
+  const liveMedia = existsSync(paths.mediaDir);
+  const bakSnapshot = existsSync(snapshotBackup);
+  const bakMedia = existsSync(mediaBackup);
+
+  if (journal?.state === 'complete' && liveSnapshot) {
+    validateSyncSnapshot(JSON.parse(await readFile(paths.snapshotPath, 'utf8')));
+    await rm(snapshotBackup, { force: true });
+    await rm(mediaBackup, { recursive: true, force: true });
+    await rm(journalPath, { force: true });
+    return;
+  }
+
+  const interrupted =
+    journal != null ||
+    ((bakSnapshot || bakMedia) && (!liveSnapshot || (bakMedia && !liveMedia)));
+
+  if (!interrupted) {
+    if (liveSnapshot && (bakSnapshot || bakMedia)) {
+      validateSyncSnapshot(JSON.parse(await readFile(paths.snapshotPath, 'utf8')));
+      await rm(snapshotBackup, { force: true });
+      await rm(mediaBackup, { recursive: true, force: true });
+    }
+    return;
+  }
+
+  if (bakSnapshot) {
+    if (existsSync(paths.snapshotPath)) {
+      await rm(paths.snapshotPath, { force: true });
+    }
+    await rename(snapshotBackup, paths.snapshotPath);
+  }
+
+  if (bakMedia) {
+    if (existsSync(paths.mediaDir)) {
+      await rm(paths.mediaDir, { recursive: true, force: true });
+    }
+    await rename(mediaBackup, paths.mediaDir);
+  } else if (journal?.mediaInstalled === true && journal?.hadMedia !== true && existsSync(paths.mediaDir)) {
+    await rm(paths.mediaDir, { recursive: true, force: true });
+  }
+
+  await rm(journalPath, { force: true });
+}
+
+/**
+ * A missing snapshot is an empty catalog only for a clean first run.
+ * Backups, leftover staging, a swap journal, or overlays mean the previous
+ * catalog may have been interrupted; abort unless `--bootstrap` is set.
+ *
+ * @param {object} options
+ * @param {string} options.snapshotPath
+ * @param {string} options.mediaDir
+ * @param {string} options.stagingDir
+ * @param {string[]} options.overlayIds
+ * @param {boolean} options.bootstrap
+ */
+export async function assertPreviousCatalogAvailable(options) {
+  if (existsSync(options.snapshotPath)) {
+    return;
+  }
+
+  const signs = [];
+  if (existsSync(`${options.snapshotPath}.bak`)) {
+    signs.push('snapshot backup');
+  }
+  if (existsSync(`${options.mediaDir}.bak`)) {
+    signs.push('media backup');
+  }
+  if (existsSync(options.stagingDir)) {
+    signs.push('staging directory');
+  }
+  if (existsSync(swapJournalPath(options.snapshotPath))) {
+    signs.push('swap journal');
+  }
+  if (options.overlayIds.length > 0) {
+    signs.push('overlays');
+  }
+
+  if (signs.length > 0 && !options.bootstrap) {
+    throw new SyncError(
+      `Previous snapshot is missing (${signs.join(', ')}). Refusing to treat this as an empty catalog.`,
+      { code: 'MISSING_SNAPSHOT' },
+    );
+  }
+}
+
+/**
  * @param {string} stagingDir
  * @param {string} snapshotPath
  * @param {string} mediaDir
  * @param {string} stagedMediaDir
+ * @param {object} [hooks]
+ * @param {typeof rename} [hooks.renameImpl]
+ * @param {(step: string) => void | Promise<void>} [hooks.onSwapStep]
  */
-async function promoteStaging(stagingDir, snapshotPath, mediaDir, stagedMediaDir) {
+async function promoteStaging(stagingDir, snapshotPath, mediaDir, stagedMediaDir, hooks = {}) {
   await mkdir(path.dirname(snapshotPath), { recursive: true });
   await mkdir(path.dirname(mediaDir), { recursive: true });
 
+  const renameImpl = hooks.renameImpl ?? rename;
   const stagedSnapshot = path.join(stagingDir, 'snapshot.json');
   const snapshotBackup = `${snapshotPath}.bak`;
   const mediaBackup = `${mediaDir}.bak`;
+  const journalPath = swapJournalPath(snapshotPath);
   const hadSnapshot = existsSync(snapshotPath);
   const hadMedia = existsSync(mediaDir);
 
-  await rm(snapshotBackup, { force: true });
-  await rm(mediaBackup, { recursive: true, force: true });
+  if (existsSync(snapshotBackup) || existsSync(mediaBackup)) {
+    throw new SyncError('Refusing to swap while backup files from an interrupted sync remain.', {
+      code: 'SWAP_INCOMPLETE',
+    });
+  }
+
+  const completed = {
+    snapshotBackedUp: false,
+    mediaBackedUp: false,
+    mediaInstalled: false,
+    snapshotInstalled: false,
+  };
+
+  await writeSwapJournal(journalPath, {
+    state: 'started',
+    hadSnapshot,
+    hadMedia,
+    ...completed,
+  });
 
   try {
     if (hadSnapshot) {
-      await rename(snapshotPath, snapshotBackup);
+      await renameImpl(snapshotPath, snapshotBackup);
+      completed.snapshotBackedUp = true;
+      await writeSwapJournal(journalPath, { state: 'snapshot_backed_up', hadSnapshot, hadMedia, ...completed });
+      await hooks.onSwapStep?.('snapshot-backup');
     }
     if (hadMedia) {
-      await rename(mediaDir, mediaBackup);
+      await renameImpl(mediaDir, mediaBackup);
+      completed.mediaBackedUp = true;
+      await writeSwapJournal(journalPath, { state: 'media_backed_up', hadSnapshot, hadMedia, ...completed });
+      await hooks.onSwapStep?.('media-backup');
     }
 
-    await rename(stagedMediaDir, mediaDir);
-    await rename(stagedSnapshot, snapshotPath);
+    await renameImpl(stagedMediaDir, mediaDir);
+    completed.mediaInstalled = true;
+    await writeSwapJournal(journalPath, { state: 'media_installed', hadSnapshot, hadMedia, ...completed });
+    await hooks.onSwapStep?.('media-install');
+
+    await renameImpl(stagedSnapshot, snapshotPath);
+    completed.snapshotInstalled = true;
+    await writeSwapJournal(journalPath, {
+      state: 'snapshot_installed',
+      hadSnapshot,
+      hadMedia,
+      ...completed,
+    });
+    await hooks.onSwapStep?.('snapshot-install');
+
+    validateSyncSnapshot(JSON.parse(await readFile(snapshotPath, 'utf8')));
+    await writeSwapJournal(journalPath, { state: 'complete', hadSnapshot, hadMedia, ...completed });
   } catch (error) {
+    if (error instanceof Error && error.name === 'InterruptedSwapError') {
+      throw error;
+    }
+
     try {
-      if (existsSync(snapshotPath)) {
+      if (completed.snapshotInstalled && existsSync(snapshotPath)) {
         await rm(snapshotPath, { force: true });
       }
-      if (existsSync(snapshotBackup)) {
-        await rename(snapshotBackup, snapshotPath);
-      }
-
-      if (existsSync(mediaDir)) {
+      if (completed.mediaInstalled && existsSync(mediaDir)) {
         await rm(mediaDir, { recursive: true, force: true });
       }
-      if (existsSync(mediaBackup)) {
+      if (completed.mediaBackedUp && existsSync(mediaBackup)) {
         await rename(mediaBackup, mediaDir);
       }
+      if (completed.snapshotBackedUp && existsSync(snapshotBackup)) {
+        await rename(snapshotBackup, snapshotPath);
+      }
+      await rm(journalPath, { force: true });
     } catch {
       // Keep the original promote error; restore is best-effort.
     }
@@ -1238,6 +1444,7 @@ async function promoteStaging(stagingDir, snapshotPath, mediaDir, stagedMediaDir
 
   await rm(snapshotBackup, { force: true });
   await rm(mediaBackup, { recursive: true, force: true });
+  await rm(journalPath, { force: true });
 }
 
 /**
@@ -1252,6 +1459,9 @@ async function promoteStaging(stagingDir, snapshotPath, mediaDir, stagedMediaDir
  * @property {(message: string) => void} [error]
  * @property {number} [timeoutMs]
  * @property {string} [apiBase]
+ * @property {boolean} [bootstrap]
+ * @property {typeof rename} [renameImpl]
+ * @property {(step: string) => void | Promise<void>} [onSwapStep]
  */
 
 /**
@@ -1286,6 +1496,16 @@ export async function runSync(options = {}) {
     log,
   };
 
+  await recoverInterruptedSwap({ snapshotPath, mediaDir, stagingDir });
+  const overlayIds = await readOverlayListingIds(repoRoot);
+  await assertPreviousCatalogAvailable({
+    snapshotPath,
+    mediaDir,
+    stagingDir,
+    overlayIds,
+    bootstrap: Boolean(options.bootstrap),
+  });
+
   if (!dryRun) {
     await rm(stagingDir, { recursive: true, force: true });
     await mkdir(stagedMediaDir, { recursive: true });
@@ -1293,7 +1513,6 @@ export async function runSync(options = {}) {
 
   try {
     const discoveredIds = await discoverActiveListingIds(client, credentials.shopId);
-    const overlayIds = await readOverlayListingIds(repoRoot);
     const previous = await readPreviousSnapshotIds(snapshotPath);
     const previouslyPublished = new Set(previous.listingIds);
 
@@ -1424,12 +1643,15 @@ export async function runSync(options = {}) {
       `${JSON.stringify(snapshot, null, 2)}\n`,
       'utf8',
     );
-    await promoteStaging(stagingDir, snapshotPath, mediaDir, stagedMediaDir);
+    await promoteStaging(stagingDir, snapshotPath, mediaDir, stagedMediaDir, {
+      renameImpl: options.renameImpl,
+      onSwapStep: options.onSwapStep,
+    });
     await rm(stagingDir, { recursive: true, force: true });
     log(`Wrote snapshot for ${snapshot.listings.length} listings.`);
     return { snapshot, report, wrote: true };
   } catch (error) {
-    if (!dryRun) {
+    if (!dryRun && !(error instanceof Error && error.name === 'InterruptedSwapError')) {
       await rm(stagingDir, { recursive: true, force: true });
     }
     throw error;
@@ -1442,16 +1664,17 @@ export async function runSync(options = {}) {
 export function parseArgs(argv) {
   return {
     dryRun: argv.includes('--dry-run'),
+    bootstrap: argv.includes('--bootstrap'),
   };
 }
 
 async function main() {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   loadEnvFile(path.join(repoRoot, '.env'));
-  const { dryRun } = parseArgs(process.argv.slice(2));
+  const { dryRun, bootstrap } = parseArgs(process.argv.slice(2));
 
   try {
-    await runSync({ repoRoot, dryRun });
+    await runSync({ repoRoot, dryRun, bootstrap });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(message);

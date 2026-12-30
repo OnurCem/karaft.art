@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -219,7 +219,12 @@ function createFetchMock(catalog: MockCatalog) {
 async function runMockedSync(
   repoRoot: string,
   catalog: MockCatalog,
-  extras: { dryRun?: boolean; sleep?: (ms: number) => Promise<void>; log?: (message: string) => void } = {},
+  extras: {
+    dryRun?: boolean;
+    bootstrap?: boolean;
+    sleep?: (ms: number) => Promise<void>;
+    log?: (message: string) => void;
+  } = {},
 ) {
   const mock = createFetchMock(catalog);
   const logs: string[] = [];
@@ -232,6 +237,7 @@ async function runMockedSync(
     dryRun: extras.dryRun,
     timeoutMs: 50,
     now: () => new Date('2026-12-30T12:00:00.000Z'),
+    bootstrap: extras.bootstrap ?? true,
   });
   return { result, logs, calls: mock.calls };
 }
@@ -520,6 +526,7 @@ describe('T-003 hardening during sync validation', () => {
         fetchImpl,
         sleep: async () => undefined,
         log: () => undefined,
+        bootstrap: true,
       }),
     ).rejects.toThrow(/Duplicate listing ID/);
     expect(existsSync(path.join(repoRoot, 'data/etsy/snapshot.json'))).toBe(false);
@@ -861,6 +868,7 @@ describe('T-007b sync hardening', () => {
       sleep: async () => undefined,
       log: () => undefined,
       now: () => new Date('2026-12-30T12:00:00.000Z'),
+      bootstrap: true,
     });
 
     expect(result.snapshot.listings.map((listing) => listing.listing_id)).toEqual([
@@ -1088,6 +1096,7 @@ describe('T-007b sync hardening', () => {
       sleep: async () => undefined,
       log: () => undefined,
       now: () => new Date('2026-12-30T12:00:00.000Z'),
+      bootstrap: true,
     });
     expect(result.wrote).toBe(true);
     expect(existsSync(path.join(repoRoot, 'data/media/9100000101.png'))).toBe(true);
@@ -1169,6 +1178,8 @@ describe('T-007b sync hardening', () => {
     expect(isKaraftShareSaveUrl('https://www.etsy.com/listing/9000000101/mug')).toBe(false);
     expect(isKaraftShareSaveUrl('http://karaftart.etsy.com/listing/9000000101/mug')).toBe(false);
     expect(isKaraftShareSaveUrl('https://karaftart.etsy.com:444/listing/9000000101/mug')).toBe(false);
+    expect(isKaraftShareSaveUrl('https://karaftart.etsy.com:443/listing/9000000101/mug')).toBe(false);
+    expect(isAllowedMediaUrl('https://i.etsystatic.com:443/1.png')).toBe(false);
 
     const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
     await writeFile(
@@ -1180,5 +1191,246 @@ describe('T-007b sync hardening', () => {
     await expect(
       runMockedSync(repoRoot, { discovered: [listing], batch: [listing] }),
     ).rejects.toThrow(/karaftart\.etsy\.com/);
+  });
+});
+
+describe('T-007b round 2 swap recovery and validation', () => {
+  const swapSteps = ['snapshot-backup', 'media-backup', 'media-install', 'snapshot-install'] as const;
+
+  async function seedRetiredCatalog(repoRoot: string) {
+    const previous = previousSnapshotFixture();
+    previous.retired_listing_ids = ['9000000199'];
+    previous.listings.push({
+      listing_id: '9000000103',
+      shop_id: SHOP_ID,
+      title: 'Archive cup',
+      description: 'Synthetic',
+      state: 'sold_out',
+      quantity: 0,
+      price: { amount: 4200, divisor: 100, currency_code: 'USD' },
+      url: 'https://www.etsy.com/listing/9000000103/archive',
+      images: [],
+    });
+    return seedLiveCatalog(repoRoot, previous);
+  }
+
+  function successfulCatalogFetch(listing: ReturnType<typeof makeListing>, archive: ReturnType<typeof makeListing>) {
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.startsWith('https://openapi.etsy.com/') && !apiHeadersOk(init)) {
+        throw new Error('missing x-api-key');
+      }
+      if (url.includes('/listings/active')) {
+        return jsonResponse({ count: 1, results: [listing] });
+      }
+      if (url.includes('/listings/batch')) {
+        return jsonResponse({ count: 2, results: [listing, archive] });
+      }
+      if (url.includes('/listings/9000000199')) {
+        return jsonResponse({ error: 'not found' }, 404);
+      }
+      if (url.startsWith('https://i.etsystatic.com/')) {
+        return mediaResponse();
+      }
+      throw new Error(`Unexpected ${url}`);
+    };
+    return fetchImpl;
+  }
+
+  async function expectRetiredCatalogRestored(repoRoot: string) {
+    const snapshotPath = path.join(repoRoot, 'data/etsy/snapshot.json');
+    const mediaPath = path.join(repoRoot, 'data/media', PREVIOUS_MEDIA_NAME);
+    expect(existsSync(snapshotPath)).toBe(true);
+    const snapshot = JSON.parse(await readFile(snapshotPath, 'utf8')) as {
+      retired_listing_ids: string[];
+      listings: Array<{ listing_id: string }>;
+    };
+    expect(snapshot.retired_listing_ids).toEqual(['9000000199']);
+    expect(snapshot.listings.map((listing) => listing.listing_id).sort()).toEqual([
+      '9000000101',
+      '9000000103',
+    ]);
+    expect(Buffer.compare(await readFile(mediaPath), PREVIOUS_MEDIA_BYTES)).toBe(0);
+  }
+
+  it.each(swapSteps)('restores the previous catalog after an interrupt following %s', async (step) => {
+    const listing = makeListing({ listing_id: 9000000101 });
+    const archive = makeListing({
+      listing_id: 9000000103,
+      title: 'Archive cup',
+      state: 'sold_out',
+      quantity: 0,
+    });
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    await seedRetiredCatalog(repoRoot);
+
+    await expect(
+      runSync({
+        repoRoot,
+        env: env(),
+        fetchImpl: successfulCatalogFetch(listing, archive),
+        sleep: async () => undefined,
+        log: () => undefined,
+        onSwapStep: async (current) => {
+          if (current === step) {
+            const error = new Error(`interrupted after ${step}`);
+            error.name = 'InterruptedSwapError';
+            throw error;
+          }
+        },
+      }),
+    ).rejects.toThrow(/interrupted after/);
+
+    await runSync({
+      repoRoot,
+      env: env(),
+      fetchImpl: async () => jsonResponse({ error: 'unavailable' }, 500),
+      sleep: async () => undefined,
+      log: () => undefined,
+    }).catch(() => undefined);
+
+    await expectRetiredCatalogRestored(repoRoot);
+  });
+
+  it.each(swapSteps)('rolls back only completed renames when %s fails', async (step) => {
+    const listing = makeListing({ listing_id: 9000000101 });
+    const archive = makeListing({
+      listing_id: 9000000103,
+      title: 'Archive cup',
+      state: 'sold_out',
+      quantity: 0,
+    });
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    await seedRetiredCatalog(repoRoot);
+    let renameCount = 0;
+    const failAt = swapSteps.indexOf(step) + 1;
+
+    await expect(
+      runSync({
+        repoRoot,
+        env: env(),
+        fetchImpl: successfulCatalogFetch(listing, archive),
+        sleep: async () => undefined,
+        log: () => undefined,
+        renameImpl: async (from, to) => {
+          renameCount += 1;
+          if (renameCount === failAt) {
+            const error = new Error(`EIO during ${step}`);
+            (error as NodeJS.ErrnoException).code = 'EIO';
+            throw error;
+          }
+          await rename(from, to);
+        },
+      }),
+    ).rejects.toThrow(/EIO/);
+
+    await expectRetiredCatalogRestored(repoRoot);
+  });
+
+  it('allows a clean first run when data/etsy is empty and there are no overlays', async () => {
+    const listing = makeListing({ listing_id: 9000000101 });
+    const repoRoot = await makeRepo();
+    const { result } = await runMockedSync(
+      repoRoot,
+      { discovered: [listing], batch: [listing] },
+      { bootstrap: false },
+    );
+    expect(result.wrote).toBe(true);
+    expect(existsSync(path.join(repoRoot, 'data/etsy/snapshot.json'))).toBe(true);
+  });
+
+  it('aborts when the previous snapshot is missing and overlays are present', async () => {
+    const listing = makeListing({ listing_id: 9000000101 });
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    await expect(
+      runMockedSync(repoRoot, { discovered: [listing], batch: [listing] }, { bootstrap: false }),
+    ).rejects.toThrow(/Previous snapshot is missing/);
+    expect(existsSync(path.join(repoRoot, 'data/etsy/snapshot.json'))).toBe(false);
+  });
+
+  it('paginates small pages under the fixed page cap', async () => {
+    const first = makeListing({ listing_id: 9000000101, title: 'Page one mug' });
+    const second = makeListing({ listing_id: 9000000102, title: 'Page two mug' });
+    const third = makeListing({ listing_id: 9000000103, title: 'Page three mug' });
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101', '9000000102', '9000000103'] });
+
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.startsWith('https://openapi.etsy.com/') && !apiHeadersOk(init)) {
+        throw new Error('missing x-api-key');
+      }
+      if (url.includes('/listings/active')) {
+        const offset = Number(new URL(url).searchParams.get('offset') ?? '0');
+        const pages = [first, second, third];
+        const listing = pages[offset];
+        return jsonResponse({ count: 3, results: listing ? [listing] : [] });
+      }
+      if (url.includes('/listings/batch')) {
+        return jsonResponse({ count: 3, results: [first, second, third] });
+      }
+      if (url.startsWith('https://i.etsystatic.com/')) {
+        return mediaResponse();
+      }
+      throw new Error(`Unexpected ${url}`);
+    };
+
+    const result = await runSync({
+      repoRoot,
+      env: env(),
+      fetchImpl,
+      sleep: async () => undefined,
+      log: () => undefined,
+      bootstrap: true,
+      now: () => new Date('2026-12-30T12:00:00.000Z'),
+    });
+    expect(result.snapshot.listings).toHaveLength(3);
+  });
+
+  it('rejects a string discovery count without changing the live catalog', async () => {
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    const live = await seedLiveCatalog(repoRoot);
+    await expect(
+      runSync({
+        repoRoot,
+        env: env(),
+        fetchImpl: async (input, init) => {
+          if (String(input).startsWith('https://openapi.etsy.com/') && !apiHeadersOk(init)) {
+            throw new Error('missing x-api-key');
+          }
+          return jsonResponse({ count: '1', results: [makeListing()] });
+        },
+        sleep: async () => undefined,
+        log: () => undefined,
+      }),
+    ).rejects.toThrow(/invalid count/i);
+    await expectLiveCatalogUnchanged(live.snapshotPath, live.mediaPath, live.snapshotText);
+  });
+
+  it('rejects a missing or non-boolean is_private without changing the live catalog', async () => {
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    const live = await seedLiveCatalog(repoRoot);
+    const missing = makeListing({ listing_id: 9000000101 });
+    delete (missing as { is_private?: boolean }).is_private;
+    const nonBoolean = makeListing({ listing_id: 9000000101 });
+    (nonBoolean as { is_private: unknown }).is_private = 'true';
+
+    for (const listing of [missing, nonBoolean]) {
+      await expect(
+        runMockedSync(repoRoot, { discovered: [listing], batch: [listing] }),
+      ).rejects.toThrow(/boolean is_private/);
+      await expectLiveCatalogUnchanged(live.snapshotPath, live.mediaPath, live.snapshotText);
+    }
+  });
+
+  it('rejects titles that are empty after stripping zero-width characters and NUL', async () => {
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    const live = await seedLiveCatalog(repoRoot);
+    for (const title of ['\u200B\u200B', '\u0000', '\u2060', '\uFEFF']) {
+      const listing = makeListing({ listing_id: 9000000101, title });
+      await expect(
+        runMockedSync(repoRoot, { discovered: [listing], batch: [listing] }),
+      ).rejects.toThrow(/visible characters|failed validation/i);
+      await expectLiveCatalogUnchanged(live.snapshotPath, live.mediaPath, live.snapshotText);
+    }
   });
 });
