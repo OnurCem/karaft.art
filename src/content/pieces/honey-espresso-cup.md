@@ -16,7 +16,7 @@ pairsWith:
   - salt-tea-cup
   - oat-stoneware-saucer
   - sage-side-plate
-featured: false
+featured: true
 sortOrder: 1
 fulfillment: made-to-order
 imageRoles:

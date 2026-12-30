@@ -98,6 +98,8 @@ describe('fixture snapshot and PDF piece overlays', () => {
   it('covers a mature overlay set by hand', () => {
     const overlay = overlays.find((entry) => entry.slug === 'synthetic-mature-cup');
     expect(overlay?.data.mature).toBe(true);
+    expect(overlay?.data.featured).toBe(true);
+    expect(overlay?.data.sortOrder).toBe(0);
     const listing = listingById.get(overlay?.data.etsyListingId ?? '');
     expect(listing?.state).toBe('active');
     expect(listing?.quantity).toBeGreaterThan(0);

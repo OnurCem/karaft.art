@@ -16,7 +16,7 @@ pairsWith:
   - linen-dinner-plate
   - oat-stoneware-saucer
   - speckled-latte-mug
-featured: false
+featured: true
 sortOrder: 2
 imageRoles:
   "9100000071": front

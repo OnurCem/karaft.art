@@ -16,7 +16,7 @@ pairsWith:
   - honey-espresso-cup
   - speckled-latte-mug
   - oat-stoneware-saucer
-featured: false
+featured: true
 sortOrder: 2
 imageRoles:
   "9100000041": front
