@@ -16,8 +16,8 @@ pairsWith:
   - honey-espresso-cup
   - salt-tea-cup
   - oat-stoneware-saucer
-featured: false
-sortOrder: 3
+featured: true
+sortOrder: 0
 mature: true
 imageRoles:
   "9100000101": front

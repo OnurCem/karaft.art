@@ -32,9 +32,9 @@ const COLLECTIONS = [
     breadcrumb: 'Cups',
     faqHeading: 'Cup FAQ',
     pieces: [
+      { slug: 'synthetic-mature-cup', availability: 'available' },
       { slug: 'honey-espresso-cup', availability: 'made-to-order' },
       { slug: 'salt-tea-cup', availability: 'available' },
-      { slug: 'synthetic-mature-cup', availability: 'available' },
       { slug: 'pairs-demo-cup', availability: 'available' },
       { slug: 'clay-tumbler', availability: 'available' },
       { slug: 'sold-out-sort-cup', availability: 'sold-out' },

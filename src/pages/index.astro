@@ -1,12 +1,41 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import { Image } from 'astro:assets';
+import Button from '../components/Button.astro';
 import JsonLd from '../components/JsonLd.astro';
+import ProductCard from '../components/ProductCard.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import studioTeaserImage from '../assets/studio-teaser-placeholder.png';
+import {
+  HOME_COLLECTION_CARD_LABELS,
+  HOME_COLLECTIONS_HEADING,
+  HOME_DOCUMENT_TITLE,
+  HOME_HERO_CTA_HREF,
+  HOME_HERO_CTA_LABEL,
+  HOME_HERO_EYEBROW,
+  HOME_HERO_HEADING_EMPHASIS,
+  HOME_HERO_HEADING_LEAD,
+  HOME_HERO_SUBTEXT,
+  HOME_KILN_HEADING,
+  HOME_META_DESCRIPTION,
+  HOME_PAGE_PATH,
+  HOME_STUDIO_BODY,
+  HOME_STUDIO_EYEBROW,
+  HOME_STUDIO_HEADING,
+  HOME_STUDIO_HREF,
+  HOME_STUDIO_IMAGE_ALT,
+  HOME_STUDIO_LINK_LABEL,
+} from '../lib/home';
+import { loadHomePage } from '../lib/home-page';
+import { COLLECTION_PAGE_META } from '../lib/collection';
 
-const title = 'Karaft Art';
-const description = 'Handmade stoneware from Izmir, Turkey.';
+const { heroPiece, heroImage, collectionCards, kilnPieces } = await loadHomePage();
 ---
 
-<BaseLayout title={title} description={description}>
+<BaseLayout
+  title={HOME_DOCUMENT_TITLE}
+  description={HOME_META_DESCRIPTION}
+  canonicalPath={HOME_PAGE_PATH}
+>
   <JsonLd
     slot="jsonld"
     data={{
@@ -14,8 +43,304 @@ const description = 'Handmade stoneware from Izmir, Turkey.';
       '@type': 'WebSite',
       name: 'Karaft Art',
       url: 'https://karaft.art/',
-      description,
+      description: HOME_META_DESCRIPTION,
     }}
   />
-  <h1>Karaft Art</h1>
+
+  <div class="home-page" data-home-page>
+    <section class="home-hero" data-home-hero aria-labelledby="home-hero-heading">
+      <div class="home-hero__copy">
+        <p class="home-hero__eyebrow">{HOME_HERO_EYEBROW}</p>
+        <h1 id="home-hero-heading" class="home-hero__heading">
+          {HOME_HERO_HEADING_LEAD}<em>{HOME_HERO_HEADING_EMPHASIS}</em>
+        </h1>
+        <p class="home-hero__subtext">{HOME_HERO_SUBTEXT}</p>
+        <Button href={HOME_HERO_CTA_HREF}>{HOME_HERO_CTA_LABEL}</Button>
+      </div>
+      <div class="home-hero__media">
+        <div class="media-frame home-hero__frame">
+          <Image
+            src={heroImage.src}
+            alt={heroImage.alt}
+            width={heroImage.src.width}
+            height={heroImage.src.height}
+            fit="contain"
+            loading="eager"
+            fetchpriority="high"
+            decoding="sync"
+            data-hero-image
+            data-piece-slug={heroPiece.id}
+          />
+        </div>
+      </div>
+    </section>
+
+    <section
+      class="home-collections"
+      data-home-collections
+      aria-labelledby="home-collections-heading"
+    >
+      <h2 id="home-collections-heading">{HOME_COLLECTIONS_HEADING}</h2>
+      <ul class="home-collections__grid">
+        {
+          collectionCards.map(({ slug, piece, image }) => (
+            <li>
+              <a
+                class="collection-card"
+                href={COLLECTION_PAGE_META[slug].path}
+                data-collection-card={slug}
+                data-piece-slug={piece.id}
+              >
+                <div class="media-frame collection-card__frame">
+                  <Image
+                    src={image.src}
+                    alt={image.alt}
+                    width={image.src.width}
+                    height={image.src.height}
+                    fit="contain"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+                <h3 class="collection-card__title">
+                  <span>{HOME_COLLECTION_CARD_LABELS[slug]}</span>
+                  <span aria-hidden="true">→</span>
+                </h3>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    {
+      kilnPieces.length > 0 ? (
+        <section
+          class="home-kiln"
+          data-fresh-from-kiln
+          aria-labelledby="home-kiln-heading"
+        >
+          <h2 id="home-kiln-heading">{HOME_KILN_HEADING}</h2>
+          <ul class="home-kiln__grid">
+            {kilnPieces.map((piece) => (
+              <li>
+                <ProductCard piece={piece} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null
+    }
+
+    <section
+      class="home-studio"
+      data-studio-teaser
+      aria-labelledby="home-studio-heading"
+    >
+      <div class="home-studio__media">
+        <div class="media-frame home-studio__frame">
+          <Image
+            src={studioTeaserImage}
+            alt={HOME_STUDIO_IMAGE_ALT}
+            width={studioTeaserImage.width}
+            height={studioTeaserImage.height}
+            fit="contain"
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
+      </div>
+      <div class="home-studio__copy">
+        <p class="home-studio__eyebrow">{HOME_STUDIO_EYEBROW}</p>
+        <h2 id="home-studio-heading">{HOME_STUDIO_HEADING}</h2>
+        <p class="home-studio__body">{HOME_STUDIO_BODY}</p>
+        <a class="home-studio__link" href={HOME_STUDIO_HREF}>
+          {HOME_STUDIO_LINK_LABEL}
+        </a>
+      </div>
+    </section>
+  </div>
 </BaseLayout>
+
+<style>
+  :global(main:has(> .home-page)) {
+    gap: 0;
+    padding-inline: 0;
+    padding-block: 0;
+  }
+
+  .home-page {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--color-bg);
+  }
+
+  .home-hero,
+  .home-collections,
+  .home-studio {
+    padding-inline: var(--gutter);
+  }
+
+  .home-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+    padding-block: var(--space-8);
+    align-items: center;
+  }
+
+  .home-hero__copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-5);
+  }
+
+  .home-hero__eyebrow,
+  .home-studio__eyebrow {
+    margin: 0;
+    color: var(--color-accent);
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .home-hero__heading {
+    font-size: var(--text-display);
+    line-height: var(--leading-display);
+  }
+
+  .home-hero__heading em {
+    color: var(--color-accent);
+    font-style: italic;
+  }
+
+  .home-hero__subtext,
+  .home-studio__body {
+    max-inline-size: 36rem;
+    color: var(--color-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .home-hero__media,
+  .home-studio__media {
+    display: block;
+    inline-size: 100%;
+  }
+
+  .home-hero__frame,
+  .home-studio__frame,
+  .collection-card__frame {
+    inline-size: 100%;
+  }
+
+  .home-hero__frame :global(picture),
+  .home-studio__frame :global(picture),
+  .collection-card__frame :global(picture) {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .home-collections {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding-block-end: var(--space-9);
+  }
+
+  .home-collections__grid,
+  .home-kiln__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap);
+    list-style: none;
+  }
+
+  .collection-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+    inline-size: 100%;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .collection-card__title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    inline-size: 100%;
+    font-family: var(--font-serif);
+    font-size: var(--text-card-title);
+    font-weight: 400;
+    line-height: var(--leading-card-title);
+  }
+
+  .collection-card:hover .collection-card__title {
+    color: var(--color-accent);
+  }
+
+  .home-kiln {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding-block: var(--space-9);
+    padding-inline: var(--gutter);
+    background-color: var(--color-surface);
+  }
+
+  .home-kiln__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-studio {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+    padding-block: var(--space-9);
+    align-items: center;
+  }
+
+  .home-studio__copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+
+  .home-studio__link {
+    color: var(--color-accent);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    text-decoration: none;
+  }
+
+  .home-studio__link:hover {
+    color: var(--color-accent-hover);
+    text-decoration: underline;
+  }
+
+  @media (min-width: 900px) {
+    .home-hero,
+    .home-studio {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-8);
+    }
+
+    .home-collections__grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .home-kiln__grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

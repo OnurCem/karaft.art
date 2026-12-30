@@ -16,7 +16,7 @@ pairsWith:
   - speckled-latte-mug
   - olive-dip-mug
   - salt-tea-cup
-featured: false
+featured: true
 sortOrder: 2
 imageRoles:
   "9100000011": front
