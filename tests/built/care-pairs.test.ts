@@ -117,4 +117,14 @@ describe('/_sandbox/care-pairs/ CareStrip and PairsWith', () => {
     expect(css).toMatch(/overflow-x:\s*auto/);
     expect(css).toMatch(/scroll-snap-type:\s*x\s+mandatory/);
   });
+
+  it('renders nothing when pairsWith is empty and there are no top-ups', () => {
+    const { root } = readSandbox();
+    const empty = root.querySelector('[data-sandbox-pairs="empty"]');
+
+    expect(empty?.getAttribute('data-piece-slug')).toBe('clay-tumbler');
+    expect(empty?.querySelector('[data-pairs-with]')).toBeNull();
+    expect(empty?.text ?? '').not.toContain('Pairs well with');
+    expect(empty?.innerHTML ?? '').not.toContain('pairs-with');
+  });
 });

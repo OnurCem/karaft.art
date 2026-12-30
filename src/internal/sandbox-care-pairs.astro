@@ -17,6 +17,7 @@ function requirePiece(slug: string) {
 
 const verified = requirePiece('speckled-latte-mug');
 const unverified = requirePiece('pairs-demo-cup');
+const emptyPairs = requirePiece('clay-tumbler');
 ---
 
 <BaseLayout
@@ -60,6 +61,15 @@ const unverified = requirePiece('pairs-demo-cup');
       data-piece-slug={unverified.id}
     >
       <PairsWith piece={unverified} pieces={pieces} />
+    </section>
+
+    <section
+      class="care-pairs-sandbox__block"
+      data-sandbox-pairs="empty"
+      data-piece-slug={emptyPairs.id}
+    >
+      <h2>Empty pairs</h2>
+      <PairsWith piece={emptyPairs} pieces={pieces} />
     </section>
   </div>
 </BaseLayout>

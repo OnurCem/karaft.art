@@ -26,6 +26,23 @@ test.describe('PairsWith keyboard reachability', () => {
         return rect.left >= 0 && rect.right <= window.innerWidth;
       });
       expect(fullyVisible).toBe(true);
+
+      const ringClear = await card.evaluate((element) => {
+        const row = element.closest('.pairs-with__row');
+        if (!(row instanceof HTMLElement)) {
+          return false;
+        }
+        const cardRect = element.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
+        const ring = 6;
+        return (
+          cardRect.top - ring >= rowRect.top &&
+          cardRect.bottom + ring <= rowRect.bottom &&
+          cardRect.left - ring >= rowRect.left &&
+          cardRect.right + ring <= rowRect.right
+        );
+      });
+      expect(ringClear).toBe(true);
     }
 
     const row = pairs.locator('.pairs-with__row');

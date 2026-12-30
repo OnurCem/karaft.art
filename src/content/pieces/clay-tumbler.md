@@ -12,9 +12,7 @@ care:
   microwaveSafe: false
   dishwasherSafe: false
 careVerified: false
-pairsWith:
-  - salt-tea-cup
-  - honey-espresso-cup
+pairsWith: []
 featured: false
 sortOrder: 5
 imageRoles:
@@ -22,4 +20,4 @@ imageRoles:
 etsyShareSaveUrl: https://karaftart.etsy.com/listing/9000000011/clay-tumbler
 ---
 
-A straight tumbler in a quiet clay wash, used only as a synthetic fixture so Pairs well with can top up a cups row without using the mature cup.
+A straight tumbler in a quiet clay wash, used only as a synthetic fixture so Pairs well with can top up a cups row without using the mature cup. Its own `pairsWith` list is empty so the hidden-section case can be tested.

@@ -64,6 +64,43 @@ describe('selectPairsWith', () => {
     );
   });
 
+  it('returns no pairs when pairsWith is empty, even if the category has top-ups', () => {
+    const current = piece('clay-tumbler', {
+      pairsWith: [],
+      sortOrder: 5,
+    });
+    const catalog = [
+      current,
+      piece('salt-tea-cup', { sortOrder: 2 }),
+      piece('honey-espresso-cup', { sortOrder: 1 }),
+    ];
+
+    expect(selectPairsWith(current, catalog)).toEqual([]);
+  });
+
+  it('keeps an explicitly listed mature pair and skips duplicate slugs', () => {
+    const current = piece('pairs-demo-cup', {
+      pairsWith: [
+        'synthetic-mature-cup',
+        'salt-tea-cup',
+        'salt-tea-cup',
+        'honey-espresso-cup',
+      ],
+    });
+    const catalog = [
+      current,
+      piece('synthetic-mature-cup', { mature: true, sortOrder: 3 }),
+      piece('salt-tea-cup', { sortOrder: 2 }),
+      piece('honey-espresso-cup', { sortOrder: 1 }),
+    ];
+
+    expect(selectPairsWith(current, catalog).map((entry) => entry.id)).toEqual([
+      'synthetic-mature-cup',
+      'salt-tea-cup',
+      'honey-espresso-cup',
+    ]);
+  });
+
   it('never tops up with the current piece or a sold-out piece', () => {
     const current = piece('salt-tea-cup', {
       pairsWith: ['missing-piece', 'salt-tea-cup', 'olive-dip-mug'],

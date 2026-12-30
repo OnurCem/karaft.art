@@ -30,14 +30,20 @@ function compareTopUp(left: PairPiece, right: PairPiece): number {
 /**
  * Listed pairs keep overlay order. Sold-out pairs are skipped. The row tops up
  * from the same category with available, non-mature pieces, never the current
- * piece (ADR 0003, MC-05). Explicit listed pairs may still include a mature
- * piece; automatic top-ups may not.
+ * piece (ADR 0003, MC-05). An empty `pairsWith` list hides the section and does
+ * not top up (`design/flows.md`). Automatic top-ups exclude mature pieces
+ * (MC-05); pieces listed explicitly in `pairsWith` stay shown because they are
+ * hand-curated.
  */
 export function selectPairsWith<T extends PairPiece>(
   current: T,
   catalog: readonly T[],
   limit = PAIRS_WITH_LIMIT,
 ): T[] {
+  if (current.data.pairsWith.length === 0) {
+    return [];
+  }
+
   const bySlug = new Map(catalog.map((piece) => [piece.id, piece]));
   const selected: T[] = [];
   const seen = new Set<string>([current.id]);

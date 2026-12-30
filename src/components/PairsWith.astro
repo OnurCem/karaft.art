@@ -102,15 +102,19 @@ const headingId = `pairs-with-${piece.id}`;
       overflow-x: auto;
       overscroll-behavior-x: contain;
       scroll-snap-type: x mandatory;
-      scroll-padding-inline: 0;
-      padding-block-end: var(--space-2);
+      /* 8px padding clears the 2px focus ring plus 4px offset; negative
+         margin keeps the cards aligned with the heading. */
+      padding: var(--space-2);
+      margin-inline: calc(-1 * var(--space-2));
+      margin-block: calc(-1 * var(--space-2));
+      scroll-padding: var(--space-2);
       -webkit-overflow-scrolling: touch;
     }
 
     .pairs-with__item {
       flex: 0 0 min(16.5rem, 78%);
       scroll-snap-align: start;
-      scroll-margin-inline: var(--space-4);
+      scroll-margin: var(--space-2);
     }
   }
 </style>
