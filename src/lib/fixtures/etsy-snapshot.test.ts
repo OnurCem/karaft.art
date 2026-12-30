@@ -76,7 +76,7 @@ describe('fixture snapshot and PDF piece overlays', () => {
     expect(snapshot.listings.length).toBeGreaterThan(0);
   });
 
-  it('includes eight PDF piece overlays', () => {
+  it('includes eight PDF piece overlays and the mature fixture overlay', () => {
     expect(overlays.map((overlay) => overlay.slug)).toEqual([
       'honey-espresso-cup',
       'linen-dinner-plate',
@@ -85,8 +85,22 @@ describe('fixture snapshot and PDF piece overlays', () => {
       'sage-side-plate',
       'salt-tea-cup',
       'speckled-latte-mug',
+      'synthetic-mature-cup',
       'umber-coffee-mug',
     ]);
+  });
+
+  it('covers a mature overlay set by hand', () => {
+    const overlay = overlays.find((entry) => entry.slug === 'synthetic-mature-cup');
+    expect(overlay?.data.mature).toBe(true);
+    const listing = listingById.get(overlay?.data.etsyListingId ?? '');
+    expect(listing?.state).toBe('active');
+    expect(listing?.quantity).toBeGreaterThan(0);
+    expect(
+      overlays
+        .filter((entry) => entry.slug !== 'synthetic-mature-cup')
+        .every((entry) => entry.data.mature === false),
+    ).toBe(true);
   });
 
   it('covers an available listing', () => {

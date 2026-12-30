@@ -7,6 +7,10 @@ const stylesDir = dirname(fileURLToPath(import.meta.url));
 const tokensCss = readFileSync(join(stylesDir, 'tokens.css'), 'utf8');
 const globalCss = readFileSync(join(stylesDir, 'global.css'), 'utf8');
 const homePage = readFileSync(join(stylesDir, '../pages/index.astro'), 'utf8');
+const baseLayout = readFileSync(
+  join(stylesDir, '../layouts/BaseLayout.astro'),
+  'utf8',
+);
 
 function parseCustomProperties(css: string): Map<string, string> {
   const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -131,8 +135,9 @@ describe('global styles', () => {
     expect(tokens.get('--hit-area-min')).toBe('44px');
   });
 
-  it('is imported by the home page', () => {
-    expect(homePage).toContain("import '../styles/global.css'");
+  it('is imported by the base layout used on the home page', () => {
+    expect(baseLayout).toContain("import '../styles/global.css'");
+    expect(homePage).toContain("import BaseLayout from '../layouts/BaseLayout.astro'");
   });
 
   it('defines the darker-rust small-accent utility', () => {

@@ -10,6 +10,7 @@ export const pieceCategorySchema = z.enum(PIECE_CATEGORIES);
 
 export const IMAGE_ROLES = ['front', 'rim', 'base', 'lifestyle'] as const;
 export const imageRoleSchema = z.enum(IMAGE_ROLES);
+export type ImageRole = z.infer<typeof imageRoleSchema>;
 
 /** ADR 0003: only active and sold_out listings are publishable. */
 export const PUBLISHED_LISTING_STATES = ['active', 'sold_out'] as const;

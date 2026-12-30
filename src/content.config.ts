@@ -1,11 +1,11 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
-import { piecesOverlayStubLoader } from './lib/loaders/pieces';
-import { collectionSchema, pieceOverlaySchema } from './lib/schemas';
+import { piecesLoader } from './lib/loaders/pieces';
+import { collectionSchema, pieceEntrySchema } from './lib/schemas';
 
 const pieces = defineCollection({
-  loader: piecesOverlayStubLoader(),
-  schema: pieceOverlaySchema,
+  loader: piecesLoader(),
+  schema: ({ image }) => pieceEntrySchema(image),
 });
 
 const catalogCollections = defineCollection({
