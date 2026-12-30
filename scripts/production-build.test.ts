@@ -1,0 +1,321 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  INTERNAL_OUTPUT_DIRS,
+  INTERNAL_PAGE_ROUTES,
+  INTERNAL_SITEMAP_MARKERS,
+} from '../src/lib/internal-pages';
+import {
+  CONTACT_EMAIL_PLACEHOLDER,
+  LEGAL_NAME_PLACEHOLDER,
+} from '../src/lib/legal';
+import type { EtsySnapshot } from '../src/lib/schemas/snapshot';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const fixtureSnapshotPath = path.join(repoRoot, 'data/fixtures/etsy-snapshot.json');
+const astroBin = path.join(repoRoot, 'node_modules/.bin/astro');
+
+const PUBLIC_OUTPUTS = [
+  'index.html',
+  'mugs/index.html',
+  'cups/index.html',
+  'plates/index.html',
+  'studio-and-care/index.html',
+  'terms/index.html',
+  'privacy/index.html',
+  '404.html',
+] as const;
+
+const BUILD_TIMEOUT_MS = 120_000;
+
+const tempDirs: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
+  );
+});
+
+async function makeTempDir(prefix: string): Promise<string> {
+  const dir = await mkdtemp(path.join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+/**
+ * Isolated project copy so production catalog builds can approve legal files
+ * without changing the working tree. The legal gate itself stays in force:
+ * `build:production` still fails while the committed copy is pending.
+ */
+async function copyProject(): Promise<string> {
+  const dir = await makeTempDir('karaft-prod-build-');
+  await Promise.all([
+    cp(path.join(repoRoot, 'src'), path.join(dir, 'src'), { recursive: true }),
+    cp(path.join(repoRoot, 'data'), path.join(dir, 'data'), { recursive: true }),
+    cp(path.join(repoRoot, 'public'), path.join(dir, 'public'), { recursive: true }),
+    cp(path.join(repoRoot, 'astro.config.mjs'), path.join(dir, 'astro.config.mjs')),
+    cp(path.join(repoRoot, 'tsconfig.json'), path.join(dir, 'tsconfig.json')),
+    cp(path.join(repoRoot, 'package.json'), path.join(dir, 'package.json')),
+  ]);
+  await symlink(path.join(repoRoot, 'node_modules'), path.join(dir, 'node_modules'));
+  return dir;
+}
+
+/**
+ * Same production-ready legal copy the unit legal-gate tests describe:
+ * `approval: approved` and no bracketed PENDING placeholders.
+ */
+async function approveLegalCopy(projectDir: string): Promise<void> {
+  for (const slug of ['terms', 'privacy'] as const) {
+    const filePath = path.join(projectDir, 'src/content/legal', `${slug}.md`);
+    const original = await readFile(filePath, 'utf8');
+    const approved = original
+      .replace('approval: pending', 'approval: approved')
+      .replaceAll(CONTACT_EMAIL_PLACEHOLDER, 'studio@example.test')
+      .replaceAll(LEGAL_NAME_PLACEHOLDER, 'Karaft Art');
+    await writeFile(filePath, approved);
+  }
+}
+
+function loadFixtureSnapshot(): EtsySnapshot {
+  return JSON.parse(readFileSync(fixtureSnapshotPath, 'utf8')) as EtsySnapshot;
+}
+
+async function writeSnapshot(
+  projectDir: string,
+  snapshot: EtsySnapshot,
+): Promise<string> {
+  const snapshotPath = path.join(projectDir, 'catalog-snapshot.json');
+  await writeFile(snapshotPath, `${JSON.stringify(snapshot, null, 2)}\n`);
+  return snapshotPath;
+}
+
+function overlayListingIds(projectDir: string): string[] {
+  const piecesDir = path.join(projectDir, 'src/content/pieces');
+  return readdirSync(piecesDir)
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => {
+      const raw = readFileSync(path.join(piecesDir, name), 'utf8');
+      const match = /etsyListingId:\s*"(\d+)"/.exec(raw);
+      if (!match?.[1]) {
+        throw new Error(`Overlay ${name} is missing etsyListingId.`);
+      }
+      return match[1];
+    });
+}
+
+function runAstroBuild(
+  projectDir: string,
+  env: NodeJS.ProcessEnv,
+): { status: number | null; output: string } {
+  const childEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    ASTRO_TELEMETRY_DISABLED: '1',
+    ...env,
+  };
+  for (const [key, value] of Object.entries(env)) {
+    if (value === undefined) {
+      delete childEnv[key];
+    }
+  }
+
+  const result = spawnSync(astroBin, ['build'], {
+    cwd: projectDir,
+    encoding: 'utf8',
+    timeout: BUILD_TIMEOUT_MS,
+    env: childEnv,
+  });
+
+  return {
+    status: result.status,
+    output: `${result.stdout ?? ''}${result.stderr ?? ''}`,
+  };
+}
+
+function sitemapText(outDir: string): string {
+  const files = ['sitemap-index.xml', 'sitemap-0.xml']
+    .map((name) => path.join(outDir, name))
+    .filter((filePath) => existsSync(filePath));
+  expect(files.length, 'sitemap files are missing from the build output').toBeGreaterThan(
+    0,
+  );
+  return files.map((filePath) => readFileSync(filePath, 'utf8')).join('\n');
+}
+
+function assertPublicPages(outDir: string): void {
+  for (const relativePath of PUBLIC_OUTPUTS) {
+    expect(
+      existsSync(path.join(outDir, relativePath)),
+      `${relativePath} is missing from the production build`,
+    ).toBe(true);
+  }
+}
+
+function assertNoInternalOutput(outDir: string): void {
+  for (const directory of INTERNAL_OUTPUT_DIRS) {
+    expect(
+      existsSync(path.join(outDir, directory)),
+      `${directory}/ should not be emitted in a production build`,
+    ).toBe(false);
+  }
+
+  for (const route of INTERNAL_PAGE_ROUTES) {
+    expect(
+      existsSync(path.join(outDir, route.output)),
+      `${route.output} should not be emitted in a production build`,
+    ).toBe(false);
+  }
+
+  const sitemap = sitemapText(outDir);
+  for (const marker of INTERNAL_SITEMAP_MARKERS) {
+    expect(sitemap).not.toContain(marker);
+  }
+}
+
+function assertInternalOutput(outDir: string): void {
+  for (const route of INTERNAL_PAGE_ROUTES) {
+    const htmlPath = path.join(outDir, route.output);
+    expect(existsSync(htmlPath), `${route.output} is missing from the preview build`).toBe(
+      true,
+    );
+    const html = readFileSync(htmlPath, 'utf8');
+    expect(html).toContain('name="robots"');
+    expect(html).toContain('noindex');
+  }
+
+  const sitemap = sitemapText(outDir);
+  for (const marker of INTERNAL_SITEMAP_MARKERS) {
+    expect(sitemap).not.toContain(marker);
+  }
+}
+
+describe('production builds exclude internal pages', () => {
+  it(
+    'still fails while the legal copy is pending',
+    async () => {
+      const projectDir = await copyProject();
+      const result = runAstroBuild(projectDir, { KARAFT_PRODUCTION: 'true' });
+
+      expect(result.status).not.toBe(0);
+      expect(result.output).toMatch(/not approved for production/);
+    },
+    BUILD_TIMEOUT_MS,
+  );
+
+  it(
+    'builds the normal fixtures without internal pages',
+    async () => {
+      const projectDir = await copyProject();
+      await approveLegalCopy(projectDir);
+      const result = runAstroBuild(projectDir, { KARAFT_PRODUCTION: 'true' });
+
+      expect(result.status, result.output).toBe(0);
+      const outDir = path.join(projectDir, 'dist');
+      assertPublicPages(outDir);
+      expect(existsSync(path.join(outDir, 'pieces/speckled-latte-mug/index.html'))).toBe(
+        true,
+      );
+      assertNoInternalOutput(outDir);
+    },
+    BUILD_TIMEOUT_MS,
+  );
+
+  it(
+    'builds an empty catalog without internal pages',
+    async () => {
+      const projectDir = await copyProject();
+      await approveLegalCopy(projectDir);
+      const snapshot = loadFixtureSnapshot();
+      snapshot.listings = [];
+      snapshot.retired_listing_ids = [];
+      const snapshotPath = await writeSnapshot(projectDir, snapshot);
+      const result = runAstroBuild(projectDir, {
+        KARAFT_PRODUCTION: 'true',
+        ETSY_SNAPSHOT: snapshotPath,
+      });
+
+      expect(result.status, result.output).toBe(0);
+      const outDir = path.join(projectDir, 'dist');
+      assertPublicPages(outDir);
+      expect(existsSync(path.join(outDir, 'pieces/speckled-latte-mug/index.html'))).toBe(
+        false,
+      );
+      assertNoInternalOutput(outDir);
+    },
+    BUILD_TIMEOUT_MS,
+  );
+
+  it(
+    'builds when every piece is private without internal pages',
+    async () => {
+      const projectDir = await copyProject();
+      await approveLegalCopy(projectDir);
+      const snapshot = loadFixtureSnapshot();
+      snapshot.listings = snapshot.listings.map((listing) => ({
+        ...listing,
+        is_private: true,
+      }));
+      const snapshotPath = await writeSnapshot(projectDir, snapshot);
+      const result = runAstroBuild(projectDir, {
+        KARAFT_PRODUCTION: 'true',
+        ETSY_SNAPSHOT: snapshotPath,
+      });
+
+      expect(result.status, result.output).toBe(0);
+      const outDir = path.join(projectDir, 'dist');
+      assertPublicPages(outDir);
+      expect(existsSync(path.join(outDir, 'pieces/speckled-latte-mug/index.html'))).toBe(
+        false,
+      );
+      assertNoInternalOutput(outDir);
+    },
+    BUILD_TIMEOUT_MS,
+  );
+
+  it(
+    'builds when every piece is retired without internal pages',
+    async () => {
+      const projectDir = await copyProject();
+      await approveLegalCopy(projectDir);
+      const snapshot = loadFixtureSnapshot();
+      snapshot.listings = [];
+      snapshot.retired_listing_ids = overlayListingIds(projectDir);
+      const snapshotPath = await writeSnapshot(projectDir, snapshot);
+      const result = runAstroBuild(projectDir, {
+        KARAFT_PRODUCTION: 'true',
+        ETSY_SNAPSHOT: snapshotPath,
+      });
+
+      expect(result.status, result.output).toBe(0);
+      const outDir = path.join(projectDir, 'dist');
+      assertPublicPages(outDir);
+      expect(existsSync(path.join(outDir, 'pieces/speckled-latte-mug/index.html'))).toBe(
+        false,
+      );
+      assertNoInternalOutput(outDir);
+    },
+    BUILD_TIMEOUT_MS,
+  );
+
+  it(
+    'keeps internal pages with noindex in a non-production build',
+    async () => {
+      const projectDir = await copyProject();
+      const result = runAstroBuild(projectDir, {
+        KARAFT_PRODUCTION: undefined,
+        PROD: undefined,
+      });
+
+      expect(result.status, result.output).toBe(0);
+      const outDir = path.join(projectDir, 'dist');
+      assertPublicPages(outDir);
+      assertInternalOutput(outDir);
+    },
+    BUILD_TIMEOUT_MS,
+  );
+});

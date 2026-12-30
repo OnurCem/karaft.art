@@ -22,10 +22,10 @@ npm run new-piece -- <listingId>
 ```
 
 - `npm install` installs dependencies.
-- `npm run dev` starts the local development server.
-- `npm run build` builds the site to `dist/`. Draft legal pages are allowed, with a visible pending-approval notice.
-- `npm run build:production` is the launch build. It fails if legal copy is empty, missing a last-updated date, still `approval: pending`, or still contains `[CONTACT EMAIL PENDING]`.
-- `npm run preview` serves the production build locally.
+- `npm run dev` starts the local development server and keeps the internal review pages (`/_sandbox/`, `/_styleguide/`, `/_pieces/`) for design review.
+- `npm run build` builds the site to `dist/`. Draft legal pages are allowed, with a visible pending-approval notice. Temporary review pages are included and carry `noindex`.
+- `npm run build:production` is the launch build. It fails if legal copy is empty, missing a last-updated date, still `approval: pending`, or still contains `[CONTACT EMAIL PENDING]`. Production mode is `KARAFT_PRODUCTION=true` or `1`, or `PROD=true` or `1`. In that mode the internal review pages are not registered, so they are never evaluated or written to `dist/` and cannot appear in the sitemap. That keeps a launch build working when the catalog is empty or every piece is private or retired.
+- `npm run preview` serves the last build locally. After `npm run build` the internal review pages are present; after `npm run build:production` they are not.
 - `npm run check` runs Astro and TypeScript diagnostics.
 - `npm test` runs unit tests.
 - `npm run test:dist` runs built-output tests against `dist/` after `npm run build`.
