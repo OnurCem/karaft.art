@@ -267,6 +267,8 @@ const { heroPiece, heroImage, collectionCards, kilnPieces } = await loadHomePage
     align-items: stretch;
     gap: var(--space-4);
     inline-size: 100%;
+    min-block-size: var(--hit-area-min);
+    min-inline-size: var(--hit-area-min);
     text-decoration: none;
     color: inherit;
   }
@@ -316,6 +318,10 @@ const { heroPiece, heroImage, collectionCards, kilnPieces } = await loadHomePage
   }
 
   .home-studio__link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--hit-area-min);
+    min-inline-size: var(--hit-area-min);
     color: var(--color-accent);
     font-family: var(--font-sans);
     font-size: var(--text-body);

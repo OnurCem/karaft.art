@@ -1,5 +1,12 @@
 import { mkdirSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+
+async function expectHitArea(locator: Locator): Promise<void> {
+  const box = await locator.boundingBox();
+  expect(box, 'expected a visible hit area').toBeTruthy();
+  expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+}
 
 const screenshotDir = process.env.HOME_SCREENSHOT_DIR ?? 'test-results';
 
@@ -44,6 +51,17 @@ for (const viewport of [
       );
       await expect(page.locator('[data-piece-slug="synthetic-mature-cup"]')).toHaveCount(
         0,
+      );
+
+      const standaloneLinks = page.locator('main a[href]');
+      const standaloneCount = await standaloneLinks.count();
+      expect(standaloneCount).toBeGreaterThan(0);
+      for (let index = 0; index < standaloneCount; index += 1) {
+        await expectHitArea(standaloneLinks.nth(index));
+      }
+      await expectHitArea(page.getByRole('link', { name: 'Visit the studio →' }));
+      await expectHitArea(
+        page.getByRole('link', { name: 'Explore the Collection' }),
       );
 
       const eager = page.locator('img:not([loading="lazy"])');

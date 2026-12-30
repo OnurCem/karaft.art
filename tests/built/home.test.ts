@@ -92,12 +92,17 @@ describe('built home page', () => {
     const canonical = root.querySelector('link[rel="canonical"]');
     expect(canonical?.getAttribute('href')).toBe('https://karaft.art/');
 
-    const otherTitles = ['mugs', 'cups', 'plates', 'terms', 'privacy'].map(
-      (slug) => {
-        const html = readFileSync(join(distDir, slug, 'index.html'), 'utf8');
-        return parse(html).querySelector('title')?.text.trim();
-      },
-    );
+    const otherTitles = [
+      'mugs',
+      'cups',
+      'plates',
+      'terms',
+      'privacy',
+      'pieces/speckled-latte-mug',
+    ].map((slug) => {
+      const html = readFileSync(join(distDir, slug, 'index.html'), 'utf8');
+      return parse(html).querySelector('title')?.text.trim();
+    });
     expect(otherTitles).not.toContain(HOME_DOCUMENT_TITLE);
   });
 
@@ -236,6 +241,12 @@ describe('built home page', () => {
       /\.media-frame\{[^}]*aspect-ratio:\s*var\(--media-aspect\)/,
     );
     expect(css).toMatch(/object-fit:\s*contain/);
+    expect(css).toMatch(
+      /\.home-studio__link(?:\[[^\]]+\])?\{[^}]*min-block-size:\s*var\(--hit-area-min\)/,
+    );
+    expect(css).toMatch(
+      /\.collection-card(?:\[[^\]]+\])?\{[^}]*min-block-size:\s*var\(--hit-area-min\)/,
+    );
   });
 
   it('links Explore the Collection to mugs and Visit the studio to Studio & Care', () => {
@@ -246,6 +257,9 @@ describe('built home page', () => {
     expect(
       root.querySelector('[data-studio-teaser] a[href="/studio-and-care/"]')?.text.trim(),
     ).toBe('Visit the studio →');
+    expect(
+      root.querySelector('[data-fresh-from-kiln] a[href="/pieces/speckled-latte-mug/"]'),
+    ).toBeTruthy();
     expect(root.querySelector('[data-studio-teaser] h2')?.text.trim()).toBe(
       'Made slowly, used every day.',
     );
