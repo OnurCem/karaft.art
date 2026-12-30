@@ -194,11 +194,7 @@ const sampleFaqs = [
           question and press Enter or Space to open or close it. No JavaScript
           is required.
         </p>
-        <FaqAccordion
-          heading="Mug FAQ"
-          headingId="mug-faq-heading"
-          items={[...sampleFaqs]}
-        />
+        <FaqAccordion heading="Mug FAQ" items={[...sampleFaqs]} />
       </section>
 
       <section class="styleguide__section" aria-labelledby="faq-open-heading">
@@ -208,7 +204,7 @@ const sampleFaqs = [
           the answer and upward chevron can be reviewed.
         </p>
         <FaqAccordion
-          headingId="mug-faq-open-heading"
+          heading="Sample questions"
           items={[sampleFaqs[0], sampleFaqs[1]]}
           openIndex={0}
         />

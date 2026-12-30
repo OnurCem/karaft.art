@@ -13,7 +13,7 @@
     "check": "astro check",
     "test": "vitest run",
     "test:dist": "vitest run --config vitest.dist.config.ts",
-    "test:e2e": "playwright test",
+    "test:e2e": "npm run build && playwright test",
     "sync:etsy": "node scripts/sync-etsy.mjs",
     "astro": "astro"
   },

@@ -64,7 +64,15 @@ describe('built style-guide page', () => {
     expect(accordions.length).toBeGreaterThan(0);
 
     const liveFaq = accordions[0];
-    expect(liveFaq?.querySelector('#mug-faq-heading')?.text).toContain('Mug FAQ');
+    expect(liveFaq?.querySelector('.faq__heading')?.text).toContain('Mug FAQ');
+
+    const headingIds = Array.from(accordions)
+      .map((accordion) => accordion.querySelector('.faq__heading')?.getAttribute('id'))
+      .filter((id): id is string => typeof id === 'string' && id.length > 0);
+    expect(headingIds.length).toBe(accordions.length);
+    expect(new Set(headingIds).size).toBe(headingIds.length);
+    expect(headingIds).not.toContain('faq-heading');
+    expect(root.querySelector('#faq-heading')).toBeNull();
 
     const items = liveFaq?.querySelectorAll('details.faq__item') ?? [];
     expect(items.length).toBe(5);

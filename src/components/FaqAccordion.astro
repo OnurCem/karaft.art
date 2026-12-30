@@ -16,12 +16,19 @@ interface Props {
 const {
   items,
   heading,
-  headingId = 'faq-heading',
+  headingId,
   openIndex,
   class: className,
 } = Astro.props;
 
 const hasHeading = typeof heading === 'string' && heading.length > 0;
+let resolvedHeadingId: string | undefined;
+if (hasHeading) {
+  resolvedHeadingId =
+    headingId && headingId.length > 0
+      ? headingId
+      : `faq-heading-${crypto.randomUUID()}`;
+}
 const classes = ['faq', hasHeading ? 'faq--with-heading' : '', className ?? '']
   .filter(Boolean)
   .join(' ');
@@ -29,13 +36,13 @@ const classes = ['faq', hasHeading ? 'faq--with-heading' : '', className ?? '']
 
 <section
   class={classes}
-  aria-labelledby={hasHeading ? headingId : undefined}
+  aria-labelledby={resolvedHeadingId}
   aria-label={hasHeading ? undefined : 'FAQ'}
   data-faq-accordion
 >
   {
     hasHeading ? (
-      <h2 class="faq__heading" id={headingId}>
+      <h2 class="faq__heading" id={resolvedHeadingId}>
         {heading}
       </h2>
     ) : null

@@ -55,10 +55,9 @@ test.describe('FAQ accordion without JavaScript', () => {
     await page.goto('/_styleguide/');
 
     const items = page.locator('[data-faq-accordion] details.faq__item');
-    const count = await items.count();
-    expect(count).toBeGreaterThan(0);
+    await expect(items).toHaveCount(7);
 
-    for (let index = 0; index < count; index += 1) {
+    for (let index = 0; index < 7; index += 1) {
       const details = items.nth(index);
       await toggleWithKey(page, details, 'Enter');
       await toggleWithKey(page, details, 'Space');
