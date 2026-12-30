@@ -21,7 +21,7 @@
           "rank": 1,
           "url_fullxfull": "https://example.test/fixtures/9100000001.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "C4B094",
           "local_path": "data/fixtures/media/9100000001.png"
@@ -31,7 +31,7 @@
           "rank": 2,
           "url_fullxfull": "https://example.test/fixtures/9100000002.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "CCB89C",
           "local_path": "data/fixtures/media/9100000002.png"
@@ -41,7 +41,7 @@
           "rank": 3,
           "url_fullxfull": "https://example.test/fixtures/9100000003.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "D4C0A4",
           "local_path": "data/fixtures/media/9100000003.png"
@@ -51,7 +51,7 @@
           "rank": 4,
           "url_fullxfull": "https://example.test/fixtures/9100000004.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "DCC8AC",
           "local_path": "data/fixtures/media/9100000004.png"
@@ -93,7 +93,7 @@
           "rank": 1,
           "url_fullxfull": "https://example.test/fixtures/9100000011.png",
           "full_width": 1200,
-          "full_height": 800,
+          "full_height": 900,
           "alt_text": null,
           "hex_code": "5C3A2A",
           "local_path": "data/fixtures/media/9100000011.png"
@@ -103,7 +103,7 @@
           "rank": 2,
           "url_fullxfull": "https://example.test/fixtures/9100000012.png",
           "full_width": 1200,
-          "full_height": 800,
+          "full_height": 900,
           "alt_text": null,
           "hex_code": "644232",
           "local_path": "data/fixtures/media/9100000012.png"
@@ -113,7 +113,7 @@
           "rank": 3,
           "url_fullxfull": "https://example.test/fixtures/9100000013.png",
           "full_width": 1200,
-          "full_height": 800,
+          "full_height": 900,
           "alt_text": null,
           "hex_code": "6C4A3A",
           "local_path": "data/fixtures/media/9100000013.png"
@@ -123,7 +123,7 @@
           "rank": 4,
           "url_fullxfull": "https://example.test/fixtures/9100000014.png",
           "full_width": 1200,
-          "full_height": 800,
+          "full_height": 900,
           "alt_text": null,
           "hex_code": "745242",
           "local_path": "data/fixtures/media/9100000014.png"
@@ -165,7 +165,7 @@
           "rank": 1,
           "url_fullxfull": "https://example.test/fixtures/9100000021.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "A8A484",
           "local_path": "data/fixtures/media/9100000021.png"
@@ -175,7 +175,7 @@
           "rank": 2,
           "url_fullxfull": "https://example.test/fixtures/9100000022.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "B0AC8C",
           "local_path": "data/fixtures/media/9100000022.png"
@@ -185,7 +185,7 @@
           "rank": 3,
           "url_fullxfull": "https://example.test/fixtures/9100000023.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "B8B494",
           "local_path": "data/fixtures/media/9100000023.png"
@@ -195,7 +195,7 @@
           "rank": 4,
           "url_fullxfull": "https://example.test/fixtures/9100000024.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "C0BC9C",
           "local_path": "data/fixtures/media/9100000024.png"
@@ -237,7 +237,7 @@
           "rank": 1,
           "url_fullxfull": "https://example.test/fixtures/9100000031.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "C48C40",
           "local_path": "data/fixtures/media/9100000031.png"
@@ -247,7 +247,7 @@
           "rank": 2,
           "url_fullxfull": "https://example.test/fixtures/9100000032.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "CC9448",
           "local_path": "data/fixtures/media/9100000032.png"
@@ -257,7 +257,7 @@
           "rank": 3,
           "url_fullxfull": "https://example.test/fixtures/9100000033.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "D49C50",
           "local_path": "data/fixtures/media/9100000033.png"
@@ -267,7 +267,7 @@
           "rank": 4,
           "url_fullxfull": "https://example.test/fixtures/9100000034.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "DCA458",
           "local_path": "data/fixtures/media/9100000034.png"
@@ -309,7 +309,7 @@
           "rank": 1,
           "url_fullxfull": "https://example.test/fixtures/9100000041.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "D6CEBE",
           "local_path": "data/fixtures/media/9100000041.png"
@@ -319,7 +319,7 @@
           "rank": 2,
           "url_fullxfull": "https://example.test/fixtures/9100000042.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "DED6C6",
           "local_path": "data/fixtures/media/9100000042.png"
@@ -329,7 +329,7 @@
           "rank": 3,
           "url_fullxfull": "https://example.test/fixtures/9100000043.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "E6DECE",
           "local_path": "data/fixtures/media/9100000043.png"
@@ -339,7 +339,7 @@
           "rank": 4,
           "url_fullxfull": "https://example.test/fixtures/9100000044.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "EEE6D6",
           "local_path": "data/fixtures/media/9100000044.png"
@@ -381,7 +381,7 @@
           "rank": 1,
           "url_fullxfull": "https://example.test/fixtures/9100000071.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "8A9680",
           "local_path": "data/fixtures/media/9100000071.png"
@@ -391,7 +391,7 @@
           "rank": 2,
           "url_fullxfull": "https://example.test/fixtures/9100000072.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "929E88",
           "local_path": "data/fixtures/media/9100000072.png"
@@ -401,7 +401,7 @@
           "rank": 3,
           "url_fullxfull": "https://example.test/fixtures/9100000073.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "9AA690",
           "local_path": "data/fixtures/media/9100000073.png"
@@ -411,7 +411,7 @@
           "rank": 4,
           "url_fullxfull": "https://example.test/fixtures/9100000074.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "A2AE98",
           "local_path": "data/fixtures/media/9100000074.png"
@@ -449,7 +449,7 @@
           "rank": 1,
           "url_fullxfull": "https://example.test/fixtures/9100000081.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "BCA484",
           "local_path": "data/fixtures/media/9100000081.png"
@@ -459,7 +459,7 @@
           "rank": 2,
           "url_fullxfull": "https://example.test/fixtures/9100000082.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "C4AC8C",
           "local_path": "data/fixtures/media/9100000082.png"
@@ -469,7 +469,7 @@
           "rank": 3,
           "url_fullxfull": "https://example.test/fixtures/9100000083.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "CCB494",
           "local_path": "data/fixtures/media/9100000083.png"
@@ -479,7 +479,7 @@
           "rank": 4,
           "url_fullxfull": "https://example.test/fixtures/9100000084.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "D4BC9C",
           "local_path": "data/fixtures/media/9100000084.png"
@@ -522,7 +522,7 @@
           "rank": 1,
           "url_fullxfull": "https://example.test/fixtures/9100000091.png",
           "full_width": 1200,
-          "full_height": 900,
+          "full_height": 800,
           "alt_text": null,
           "hex_code": "78808C",
           "local_path": "data/fixtures/media/9100000091.png"

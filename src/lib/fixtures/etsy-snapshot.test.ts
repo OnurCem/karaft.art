@@ -130,12 +130,25 @@ describe('fixture snapshot and PDF piece overlays', () => {
     expect(overlayIds.has('9000000006')).toBe(true);
   });
 
-  it('covers a non-4:3 photo', () => {
+  it('covers a non-standard ratio photo', () => {
     const listing = listingById.get('9000000002');
     const image = listing?.images[0];
     expect(image?.full_width).toBe(1200);
-    expect(image?.full_height).toBe(800);
-    expect((image?.full_width ?? 0) / (image?.full_height ?? 1)).toBeCloseTo(3 / 2);
+    expect(image?.full_height).toBe(900);
+    expect((image?.full_width ?? 0) / (image?.full_height ?? 1)).toBeCloseTo(4 / 3);
+
+    const standardImages = snapshot.listings
+      .filter((entry) => entry.listing_id !== '9000000002')
+      .flatMap((entry) => entry.images);
+    expect(standardImages.length).toBeGreaterThan(0);
+    expect(
+      standardImages.every(
+        (entry) =>
+          entry.full_width != null &&
+          entry.full_height != null &&
+          entry.full_width / entry.full_height === 3 / 2,
+      ),
+    ).toBe(true);
   });
 
   it('covers a listing without alt text', () => {
