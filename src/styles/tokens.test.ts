@@ -113,6 +113,18 @@ describe('global styles', () => {
     expect(globalCss).toContain('--hit-area-min');
     expect(globalCss).toContain('--gutter');
     expect(globalCss).toContain('--gap');
+    expect(globalCss).toContain('box-sizing: border-box');
+  });
+
+  it('makes standalone links honor a 44 px hit area and keeps running-text links inline', () => {
+    expect(globalCss).toMatch(
+      /:where\(a\[href\]\)\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;/,
+    );
+    expect(globalCss).toMatch(
+      /:where\(p, blockquote\) :where\(a\[href\]\)[\s\S]*display:\s*inline;/,
+    );
+    expect(globalCss).toContain('--hit-area-min');
+    expect(tokens.get('--hit-area-min')).toBe('44px');
   });
 
   it('is imported by the home page', () => {
