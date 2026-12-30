@@ -131,6 +131,11 @@ describe('global styles', () => {
     expect(globalCss).toMatch(
       /:where\(p, blockquote\) :where\(a\[href\]\)[\s\S]*display:\s*inline;/,
     );
+    expect(globalCss).toMatch(/\.prose :where\(li a\[href\]\)/);
+    expect(globalCss).not.toMatch(/:where\(article, \.prose\)/);
+    expect(globalCss).toMatch(
+      /:where\(nav\) :where\(a\[href\]\)[\s\S]*min-block-size:\s*var\(--hit-area-min\)/,
+    );
     expect(globalCss).toContain('--hit-area-min');
     expect(tokens.get('--hit-area-min')).toBe('44px');
   });

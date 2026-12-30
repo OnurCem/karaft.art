@@ -17,12 +17,21 @@ export function isKaraftShareSaveUrl(value: string): boolean {
 }
 
 /**
- * Rewrite an API listing URL onto the Share & Save host, keeping the listing path.
- * Seller-supplied overrides are validated separately and used as-is.
+ * Keep only the https Share & Save origin and path. Query strings and
+ * fragments are dropped entirely so buy links cannot carry tracking or
+ * affiliate parameters (C-08).
+ */
+export function canonicalizeShareSaveUrl(value: string): string {
+  const url = new URL(value);
+  return `https://${KARAFT_ETSY_HOST}${url.pathname}`;
+}
+
+/**
+ * Rewrite an API listing URL onto the Share & Save host, keeping the listing
+ * path and dropping any query string or fragment.
  */
 export function shareSaveUrlFromListingUrl(listingUrl: string): string {
-  const source = new URL(listingUrl);
-  return `https://${KARAFT_ETSY_HOST}${source.pathname}${source.search}`;
+  return canonicalizeShareSaveUrl(listingUrl);
 }
 
 export function resolveShareSaveUrl(options: {
@@ -36,7 +45,7 @@ export function resolveShareSaveUrl(options: {
         `Listing ${options.listingId} field etsyShareSaveUrl: must be an https URL on ${KARAFT_ETSY_HOST} without userinfo or a port`,
       );
     }
-    return options.overlayUrl;
+    return canonicalizeShareSaveUrl(options.overlayUrl);
   }
 
   const derived = shareSaveUrlFromListingUrl(options.listingUrl);

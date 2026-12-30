@@ -137,10 +137,23 @@
 
   /* Links in running text keep normal inline flow. */
   :where(p, blockquote) :where(a[href]),
-  :where(article, .prose) :where(li a[href]) {
+  .prose :where(li a[href]) {
     display: inline;
     min-block-size: auto;
     min-inline-size: auto;
+  }
+
+  /*
+    Nav and breadcrumb links keep the 44 px hit area even when they sit
+    inside an article or a list. This rule follows the prose exception so
+    those controls cannot lose the minimum size.
+  */
+  :where(nav) :where(a[href]),
+  .breadcrumb a[href] {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--hit-area-min);
+    min-inline-size: var(--hit-area-min);
   }
 
   /*
