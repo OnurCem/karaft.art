@@ -1,0 +1,72 @@
+/* Design tokens from docs/design/components.md (PDF p.2). */
+
+:root {
+  /* Color */
+  --color-bg: #FAF8F5;
+  --color-surface: #F2EDE4;
+  --color-text: #1F1D1A;
+  --color-muted: #6B655E;
+  --color-accent: #A8553A;
+  --color-accent-hover: #8E442C;
+  --color-on-accent: #FFFFFF;
+  --color-border: #E4DDD3;
+  --color-stock-text: #4F6047;
+  --color-stock-bg: #E8ECE2;
+
+  /* Typography — system stacks (plan decision D2) */
+  --font-serif: "Baskerville", Georgia, serif;
+  --font-sans: "Avenir Next", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /*
+    Fluid type: clamp() between the mobile 390 and desktop 1440 ranges.
+    rem bounds keep the scale aligned with user font-size preferences.
+    Display uses the handoff clamp(52px, 6vw, 92px), which lands inside
+    the PDF desktop range of 84–92 px.
+  */
+  --text-display: clamp(3.25rem, 6vw, 5.75rem);
+  --leading-display: clamp(3.125rem, 5.6vw, 5.625rem);
+  --text-page-title: clamp(2.6875rem, 0.4rem + 4.8vw, 4.875rem);
+  --leading-page-title: clamp(2.75rem, 0.4rem + 5vw, 5rem);
+  --text-section-title: clamp(2.4375rem, 0.5rem + 3.6vw, 3.75rem);
+  --leading-section-title: clamp(2.625rem, 0.5rem + 3.8vw, 4rem);
+  --text-card-title: clamp(1.4375rem, 0.7rem + 1.5vw, 1.875rem);
+  --leading-card-title: clamp(1.5625rem, 0.75rem + 1.6vw, 2.125rem);
+  --text-body: clamp(1rem, 0.9rem + 0.4vw, 1.25rem);
+  --leading-body: clamp(1.5rem, 1.35rem + 0.4vw, 1.875rem);
+  --text-label: clamp(0.75rem, 0.65rem + 0.3vw, 0.9375rem);
+  --leading-label: clamp(1.125rem, 1rem + 0.3vw, 1.375rem);
+
+  /* Spacing scale: 4, 8, 12, 16, 20, 24, 32, 48, 64, 72, 96 px */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+  --space-9: 64px;
+  --space-10: 72px;
+  --space-11: 96px;
+
+  /* Layout: 20 px / 16 px at 390, interpolating to 72 px / 24 px at 1440 */
+  --gutter-mobile: 20px;
+  --gutter-desktop: 72px;
+  --gutter: clamp(20px, calc(20px + (100vw - 390px) * 52 / 1050), 72px);
+  --gap-mobile: 16px;
+  --gap-desktop: 24px;
+  --gap: clamp(16px, calc(16px + (100vw - 390px) * 8 / 1050), 24px);
+
+  /* Shape, controls, media */
+  --radius-media: 0px;
+  --radius-control: 2px;
+  --radius-focus: 4px;
+  --shadow: none;
+  --hit-area-min: 44px;
+  --button-height-min: 52px;
+  --button-height-max: 56px;
+  --media-aspect: 4 / 3;
+  --focus-outline-width: 2px;
+  --focus-outline-offset: 4px;
+  --focus-outline-color: var(--color-text);
+}
