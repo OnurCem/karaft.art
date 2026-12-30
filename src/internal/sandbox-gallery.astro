@@ -1,0 +1,94 @@
+---
+import { getCollection } from 'astro:content';
+import MediaGallery from '../components/MediaGallery.astro';
+import '../styles/global.css';
+
+const pieces = await getCollection('pieces');
+const bySlug = new Map(pieces.map((piece) => [piece.id, piece]));
+
+function requirePiece(slug: string) {
+  const piece = bySlug.get(slug);
+  if (!piece) {
+    throw new Error(`Sandbox gallery fixture is missing published piece ${slug}`);
+  }
+  return piece;
+}
+
+const withVideo = requirePiece('speckled-latte-mug');
+const withoutVideo = requirePiece('sage-side-plate');
+const fourThree = requirePiece('umber-coffee-mug');
+---
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <meta name="generator" content={Astro.generator} />
+    <title>Media gallery sandbox | Karaft Art</title>
+  </head>
+  <body>
+    <main class="gallery-sandbox">
+      <header class="gallery-sandbox__intro">
+        <p class="small-accent gallery-sandbox__kicker">Karaft Art / Components</p>
+        <h1>Media gallery</h1>
+        <p class="gallery-sandbox__lede">
+          Temporary sandbox for MediaGallery: a fixture piece with video, a
+          piece without video, and the 4:3 fixture contained in a 3:2 frame.
+          Not linked from the site and excluded from search indexing.
+        </p>
+      </header>
+
+      <section class="gallery-sandbox__section" data-sandbox-gallery="with-video">
+        <h2>{withVideo.data.title}</h2>
+        <p class="gallery-sandbox__lede">Available photos and an active video.</p>
+        <MediaGallery piece={withVideo} />
+      </section>
+
+      <section class="gallery-sandbox__section" data-sandbox-gallery="without-video">
+        <h2>{withoutVideo.data.title}</h2>
+        <p class="gallery-sandbox__lede">Photos only. No video control is rendered.</p>
+        <MediaGallery piece={withoutVideo} />
+      </section>
+
+      <section class="gallery-sandbox__section" data-sandbox-gallery="four-three">
+        <h2>{fourThree.data.title}</h2>
+        <p class="gallery-sandbox__lede">
+          4:3 photos stay whole and centered in the 3:2 frame.
+        </p>
+        <MediaGallery piece={fourThree} />
+      </section>
+    </main>
+  </body>
+</html>
+
+<style>
+  .gallery-sandbox {
+    gap: var(--space-8);
+  }
+
+  .gallery-sandbox__intro,
+  .gallery-sandbox__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .gallery-sandbox__kicker {
+    margin: 0;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .gallery-sandbox__lede {
+    color: var(--color-muted);
+    max-inline-size: 42rem;
+  }
+
+  .gallery-sandbox__section {
+    max-inline-size: 40rem;
+  }
+</style>

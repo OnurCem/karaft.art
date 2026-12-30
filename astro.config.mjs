@@ -20,6 +20,10 @@ function internalPages() {
           pattern: '/_pieces',
           entrypoint: './src/internal/pieces.astro',
         });
+        injectRoute({
+          pattern: '/_sandbox/gallery',
+          entrypoint: './src/internal/sandbox-gallery.astro',
+        });
       },
     },
   };

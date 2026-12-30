@@ -449,6 +449,25 @@ describe('field precedence, image roles, and Share & Save URLs', () => {
     expect(cover?.height).toBe(900);
     expect((cover?.width ?? 0) / (cover?.height ?? 1)).toBeCloseTo(4 / 3);
   });
+
+  it('exposes an active fixture video and poster for the gallery piece', async () => {
+    const result = mergePieces({
+      snapshot: loadFixtureSnapshot(),
+      overlays: await loadFixtureOverlays(),
+      projectRoot,
+    });
+    const speckled = result.published.find((piece) => piece.slug === 'speckled-latte-mug');
+    const sage = result.published.find((piece) => piece.slug === 'sage-side-plate');
+
+    expect(speckled?.video).toEqual({
+      videoId: '9200000001',
+      width: 640,
+      height: 320,
+      localPath: 'data/fixtures/media/9200000001.mp4',
+      posterSrc: '../../../data/fixtures/media/9200000001-poster.png',
+    });
+    expect(sage?.video).toBeNull();
+  });
 });
 
 describe('overlay markdown parser', () => {

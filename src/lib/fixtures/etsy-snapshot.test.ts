@@ -15,6 +15,8 @@ const SYNTHETIC_LISTING_ID_MIN = 9000000001;
 const SYNTHETIC_LISTING_ID_MAX = 9000000999;
 const SYNTHETIC_IMAGE_ID_MIN = 9100000001;
 const SYNTHETIC_IMAGE_ID_MAX = 9100000999;
+const SYNTHETIC_VIDEO_ID_MIN = 9200000001;
+const SYNTHETIC_VIDEO_ID_MAX = 9200000999;
 const REAL_KARAFT_LISTING_ID = '4480301420';
 
 interface OverlayFile {
@@ -165,6 +167,24 @@ describe('fixture snapshot and PDF piece overlays', () => {
     ).toBe(true);
   });
 
+  it('covers a fixture piece with an active video', () => {
+    const listing = listingById.get('9000000001');
+    const video = listing?.videos?.[0];
+    expect(video?.video_state).toBe('active');
+    expect(video?.video_id).toBe('9200000001');
+    expect(video?.width).toBe(640);
+    expect(video?.height).toBe(320);
+    expect(video?.local_path).toBe('data/fixtures/media/9200000001.mp4');
+    expect(video?.local_poster_path).toBe(
+      'data/fixtures/media/9200000001-poster.png',
+    );
+
+    const otherVideos = snapshot.listings
+      .filter((entry) => entry.listing_id !== '9000000001')
+      .flatMap((entry) => entry.videos ?? []);
+    expect(otherVideos).toEqual([]);
+  });
+
   it('covers a listing without alt text', () => {
     const listing = listingById.get('9000000001');
     expect(listing?.images.length).toBeGreaterThan(0);
@@ -222,9 +242,10 @@ describe('fixture snapshot and PDF piece overlays', () => {
     for (const id of collectTenDigitIds(combined)) {
       const syntheticListing = isSyntheticListingId(id);
       const syntheticImage = isInRange(id, SYNTHETIC_IMAGE_ID_MIN, SYNTHETIC_IMAGE_ID_MAX);
+      const syntheticVideo = isInRange(id, SYNTHETIC_VIDEO_ID_MIN, SYNTHETIC_VIDEO_ID_MAX);
       expect(
-        syntheticListing || syntheticImage,
-        `ID ${id} is outside the synthetic listing and image ranges`,
+        syntheticListing || syntheticImage || syntheticVideo,
+        `ID ${id} is outside the synthetic listing, image, and video ranges`,
       ).toBe(true);
     }
   });
@@ -238,6 +259,18 @@ describe('fixture snapshot and PDF piece overlays', () => {
         expect(bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(
           true,
         );
+      }
+
+      for (const video of listing.videos ?? []) {
+        expect(video.local_path).toMatch(/^data\/fixtures\/media\/\d+\.mp4$/);
+        const videoBytes = readFileSync(join(repoRoot, video.local_path ?? ''));
+        expect(videoBytes.subarray(4, 8).toString('ascii')).toBe('ftyp');
+        if (video.local_poster_path) {
+          const posterBytes = readFileSync(join(repoRoot, video.local_poster_path));
+          expect(
+            posterBytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+          ).toBe(true);
+        }
       }
     }
   });

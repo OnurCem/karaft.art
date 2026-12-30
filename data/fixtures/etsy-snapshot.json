@@ -57,7 +57,18 @@
           "local_path": "data/fixtures/media/9100000004.png"
         }
       ],
-      "videos": [],
+      "videos": [
+        {
+          "video_id": 9200000001,
+          "video_url": "https://example.test/fixtures/9200000001.mp4",
+          "thumbnail_url": "https://example.test/fixtures/9200000001-poster.png",
+          "width": 640,
+          "height": 320,
+          "video_state": "active",
+          "local_path": "data/fixtures/media/9200000001.mp4",
+          "local_poster_path": "data/fixtures/media/9200000001-poster.png"
+        }
+      ],
       "item_weight": null,
       "item_weight_unit": null,
       "item_length": null,
