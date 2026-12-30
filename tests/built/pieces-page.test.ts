@@ -16,6 +16,7 @@ const EXPECTED_PIECES = [
   { slug: 'pairs-demo-cup', label: 'Available' },
   { slug: 'sage-side-plate', label: 'Available' },
   { slug: 'salt-tea-cup', label: 'Available' },
+  { slug: 'sold-out-sort-cup', label: 'Sold Out' },
   { slug: 'speckled-latte-mug', label: 'Available' },
   { slug: 'synthetic-mature-cup', label: 'Available' },
   { slug: 'umber-coffee-mug', label: 'Available' },

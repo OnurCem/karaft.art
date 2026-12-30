@@ -1,0 +1,251 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import Breadcrumb from '../components/Breadcrumb.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import ProductCard from '../components/ProductCard.astro';
+import BaseLayout from './BaseLayout.astro';
+import {
+  COLLECTION_PAGE_META,
+  collectionDocumentTitle,
+  collectionFaqHeading,
+  pieceCountLabel,
+  type CollectionSlug,
+} from '../lib/collection';
+import type { CollectionEntry as CollectionData } from '../lib/schemas/collection';
+import { ETSY_SHOP_URL } from '../lib/site';
+
+interface Props {
+  slug: CollectionSlug;
+  collection: CollectionData;
+  pieces: CollectionEntry<'pieces'>[];
+}
+
+const { slug, collection, pieces } = Astro.props;
+const meta = COLLECTION_PAGE_META[slug];
+const title = collectionDocumentTitle(collection.title);
+const description = collection.intro;
+const countLabel = pieceCountLabel(pieces.length);
+const faqHeading = collectionFaqHeading(slug, collection.faqHeading);
+const guideEyebrow = collection.buyingGuide.eyebrow;
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonicalPath={meta.path}
+  currentNav={meta.nav}
+>
+  <div class="collection-page" data-collection-page={slug}>
+    <div class="collection-page__intro">
+      <Breadcrumb
+        items={[
+          { name: 'Home', href: '/' },
+          { name: meta.breadcrumb },
+        ]}
+      />
+
+      <h1>{collection.title}</h1>
+      <p class="collection-page__lede">{collection.intro}</p>
+      <hr class="collection-page__rule" />
+      <p class="collection-page__count" data-piece-count={pieces.length}>
+        {countLabel}
+      </p>
+    </div>
+
+    <h2 class="visually-hidden" id="collection-pieces-heading">Pieces</h2>
+    {
+      pieces.length > 0 ? (
+        <ul
+          class="collection-page__grid"
+          data-collection-grid
+          aria-labelledby="collection-pieces-heading"
+        >
+          {pieces.map((piece) => (
+            <li>
+              <ProductCard piece={piece} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="collection-page__empty" data-collection-empty>
+          New pieces are on the wheel. Visit our{' '}
+          <a href={ETSY_SHOP_URL} target="_blank" rel="noopener">
+            Etsy shop ↗
+            <span class="visually-hidden"> (opens in new tab)</span>
+          </a>
+        </p>
+      )
+    }
+
+    <section class="buying-guide" data-buying-guide aria-labelledby="buying-guide-heading">
+      {
+        guideEyebrow ? (
+          <p class="buying-guide__eyebrow small-accent">{guideEyebrow}</p>
+        ) : null
+      }
+      <h2 id="buying-guide-heading">{collection.buyingGuide.heading}</h2>
+      <div class="buying-guide__sections">
+        {
+          collection.buyingGuide.sections.map((section) => (
+            <section class="buying-guide__section">
+              <h3>{section.title}</h3>
+              <p>{section.body}</p>
+            </section>
+          ))
+        }
+      </div>
+    </section>
+
+    <div class="collection-page__faq">
+      <FaqAccordion heading={faqHeading} items={collection.faqs} />
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  :global(main:has(> .collection-page)) {
+    gap: 0;
+    padding-inline: 0;
+    padding-block: 0;
+  }
+
+  .collection-page {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--color-bg);
+  }
+
+  .collection-page__intro,
+  .collection-page__grid,
+  .collection-page__empty,
+  .collection-page__faq {
+    padding-inline: var(--gutter);
+  }
+
+  .collection-page__intro {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-block-start: var(--space-8);
+  }
+
+  .collection-page h1 {
+    margin-block-start: var(--space-6);
+  }
+
+  .collection-page__lede {
+    margin-block-start: var(--space-4);
+    max-inline-size: 42rem;
+    color: var(--color-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .collection-page__rule {
+    inline-size: 100%;
+    margin-block-start: var(--space-7);
+    border: 0;
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .collection-page__count {
+    margin-block-start: var(--space-4);
+    color: var(--color-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+  }
+
+  .collection-page__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap);
+    margin-block-start: var(--space-6);
+    padding-block-end: var(--space-9);
+    list-style: none;
+  }
+
+  .collection-page__empty {
+    margin-block-start: var(--space-6);
+    padding-block-end: var(--space-9);
+    color: var(--color-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .collection-page__empty a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--hit-area-min);
+    min-inline-size: var(--hit-area-min);
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    white-space: nowrap;
+  }
+
+  .collection-page__empty a:hover {
+    color: var(--color-accent-hover);
+  }
+
+  .buying-guide {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-block: var(--space-9);
+    padding-inline: var(--gutter);
+    background-color: var(--color-surface);
+  }
+
+  .buying-guide__eyebrow {
+    margin: 0;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .buying-guide h2 {
+    margin-block-start: var(--space-4);
+  }
+
+  .buying-guide__sections {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+    margin-block-start: var(--space-7);
+    inline-size: 100%;
+  }
+
+  .buying-guide__section h3 {
+    font-family: var(--font-serif);
+    font-size: var(--text-card-title);
+    font-weight: 400;
+    line-height: var(--leading-card-title);
+  }
+
+  .buying-guide__section p {
+    margin-block-start: var(--space-3);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .collection-page__faq {
+    padding-block: var(--space-9);
+  }
+
+  @media (min-width: 900px) {
+    .collection-page__grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .buying-guide__sections {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(3, auto);
+      grid-auto-flow: column;
+      column-gap: var(--space-8);
+    }
+  }
+</style>

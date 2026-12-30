@@ -24,6 +24,7 @@ const EXPECTED_PUBLISHED_SLUGS = [
   'pairs-demo-cup',
   'sage-side-plate',
   'salt-tea-cup',
+  'sold-out-sort-cup',
   'speckled-latte-mug',
   'synthetic-mature-cup',
   'umber-coffee-mug',
