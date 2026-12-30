@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
+import { assertOverlayBuyUrl } from '../etsy/share-save';
 import { pieceOverlaySchema, type PieceOverlay } from '../schemas/overlay';
 
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
@@ -57,10 +58,24 @@ export async function readOverlayFiles(
     const filePath = path.relative(projectRoot, absolutePath).split(path.sep).join('/');
     const raw = await readFile(absolutePath, 'utf8');
     const { data, body } = parseOverlayMarkdown(raw, filename);
-    const overlay = pieceOverlaySchema.parse(data);
+    const slug = filename.replace(/\.md$/, '');
+    let overlay: PieceOverlay;
+    try {
+      overlay = pieceOverlaySchema.parse(data);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`Overlay ${slug}: ${detail}`);
+    }
+    if (overlay.etsyShareSaveUrl) {
+      assertOverlayBuyUrl({
+        piece: slug,
+        listingId: overlay.etsyListingId,
+        url: overlay.etsyShareSaveUrl,
+      });
+    }
 
     overlays.push({
-      slug: filename.replace(/\.md$/, ''),
+      slug,
       filePath,
       overlay,
       body,

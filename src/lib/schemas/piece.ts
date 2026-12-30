@@ -1,6 +1,10 @@
 import type { ImageFunction } from 'astro:content';
 import { z } from 'astro/zod';
-import { isKaraftShareSaveUrl, KARAFT_ETSY_HOST } from '../etsy/share-save';
+import {
+  isKaraftOverlayBuyUrl,
+  KARAFT_ETSY_HOST,
+  overlayBuyUrlError,
+} from '../etsy/share-save';
 import {
   PIECE_AVAILABILITIES,
   AVAILABILITY_LABELS,
@@ -37,8 +41,8 @@ const priceSchema = z
 
 const shareSaveUrlSchema = z
   .url()
-  .refine(isKaraftShareSaveUrl, {
-    message: `Must be an https URL on ${KARAFT_ETSY_HOST}`,
+  .refine(isKaraftOverlayBuyUrl, {
+    message: `Must be an https URL on ${KARAFT_ETSY_HOST} with a /listing/<id>/ path and no query, fragment, userinfo or port`,
   });
 
 /**
@@ -97,6 +101,19 @@ export function pieceEntrySchema(image: ImageFunction) {
         posterSrc: imageSrc.nullable(),
       })
       .nullable(),
+  }).superRefine((piece, context) => {
+    const buyUrlError = overlayBuyUrlError({
+      piece: piece.etsyListingId,
+      listingId: piece.etsyListingId,
+      url: piece.etsyShareSaveUrl,
+    });
+    if (buyUrlError) {
+      context.addIssue({
+        code: 'custom',
+        message: buyUrlError,
+        path: ['etsyShareSaveUrl'],
+      });
+    }
   });
 }
 

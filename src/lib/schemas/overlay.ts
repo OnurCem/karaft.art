@@ -1,6 +1,10 @@
 import { z } from 'astro/zod';
 import { isIsoDate } from '../care-confirmation';
-import { isKaraftShareSaveUrl, KARAFT_ETSY_HOST } from '../etsy/share-save';
+import {
+  isKaraftOverlayBuyUrl,
+  KARAFT_ETSY_HOST,
+  overlayBuyUrlError,
+} from '../etsy/share-save';
 import {
   digitIdSchema,
   fulfillmentLabelSchema,
@@ -65,8 +69,8 @@ export const pieceOverlaySchema = z
     fulfillment: fulfillmentLabelSchema.optional(),
     etsyShareSaveUrl: z
       .url()
-      .refine(isKaraftShareSaveUrl, {
-        message: `Must be an https URL on ${KARAFT_ETSY_HOST} without userinfo or a port`,
+      .refine(isKaraftOverlayBuyUrl, {
+        message: `Must be an https URL on ${KARAFT_ETSY_HOST} with a /listing/<id>/ path and no query, fragment, userinfo or port`,
       })
       .optional(),
   })
@@ -81,6 +85,21 @@ export const pieceOverlaySchema = z
           'careConfirmedBy and careConfirmedAt must be set together (careConfirmedBy: owner and an ISO date).',
         path: hasBy ? ['careConfirmedAt'] : ['careConfirmedBy'],
       });
+    }
+
+    if (overlay.etsyShareSaveUrl) {
+      const buyUrlError = overlayBuyUrlError({
+        piece: overlay.etsyListingId,
+        listingId: overlay.etsyListingId,
+        url: overlay.etsyShareSaveUrl,
+      });
+      if (buyUrlError) {
+        context.addIssue({
+          code: 'custom',
+          message: buyUrlError,
+          path: ['etsyShareSaveUrl'],
+        });
+      }
     }
   });
 

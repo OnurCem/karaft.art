@@ -1,7 +1,6 @@
 import { canonicalUrl } from './canonical-url';
 import {
-  canonicalizeShareSaveUrl,
-  isKaraftShareSaveUrl,
+  overlayBuyUrlError,
   shareSaveUrlFromListingUrl,
   shareSaveUrlMatchesListingId,
 } from './etsy/share-save';
@@ -120,8 +119,9 @@ export function productOfferAvailability(
  * Offer URL for Product JSON-LD.
  *
  * Production uses only a verified Share & Save link whose listing ID matches
- * the piece. A derived listing URL is allowed outside production. Query
- * strings and fragments are stripped by the Share & Save helpers.
+ * the piece. A derived listing URL is allowed outside production. Overlay
+ * buy URLs with a query, fragment, or mismatched listing ID are rejected
+ * before they can be emitted.
  */
 export function productOfferUrl(options: {
   listingId: string;
@@ -135,12 +135,15 @@ export function productOfferUrl(options: {
     shareSaveUrlMatchesListingId(options.etsyShareSaveUrl, options.listingId);
 
   if (verifiedForPiece) {
-    if (!isKaraftShareSaveUrl(options.etsyShareSaveUrl)) {
-      throw new Error(
-        `Listing ${options.listingId} field etsyShareSaveUrl: must be an https URL on karaftart.etsy.com without userinfo or a port`,
-      );
+    const buyUrlError = overlayBuyUrlError({
+      piece: options.listingId,
+      listingId: options.listingId,
+      url: options.etsyShareSaveUrl,
+    });
+    if (buyUrlError) {
+      throw new Error(buyUrlError);
     }
-    return canonicalizeShareSaveUrl(options.etsyShareSaveUrl);
+    return options.etsyShareSaveUrl;
   }
 
   if (options.production) {

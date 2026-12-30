@@ -1,7 +1,4 @@
-import {
-  canonicalizeShareSaveUrl,
-  isKaraftShareSaveUrl,
-} from './etsy/share-save';
+import { assertOverlayBuyUrl } from './etsy/share-save';
 import { COLLECTION_PAGE_META } from './collection';
 import type { PieceAvailability } from './loaders/availability';
 import type { MergedPiecePrice } from './loaders/merge-pieces';
@@ -153,16 +150,16 @@ export function categoryBreadcrumbName(category: PieceCategory): string {
 }
 
 /**
- * Purchase CTAs use only the verified Share & Save URL already resolved by
- * the loader. Tracking parameters are never added here.
+ * Purchase CTAs use only the Share & Save URL already resolved by the loader.
+ * The listing ID in that URL must match the piece.
  */
 export function productBuyHref(shareSaveUrl: string, listingId: string): string {
-  if (!isKaraftShareSaveUrl(shareSaveUrl)) {
-    throw new Error(
-      `Listing ${listingId} field etsyShareSaveUrl: must be an https URL on karaftart.etsy.com without userinfo or a port`,
-    );
-  }
-  return canonicalizeShareSaveUrl(shareSaveUrl);
+  assertOverlayBuyUrl({
+    piece: listingId,
+    listingId,
+    url: shareSaveUrl,
+  });
+  return shareSaveUrl;
 }
 
 function verifiedCareLine(piece: ProductCareSource): string | null {

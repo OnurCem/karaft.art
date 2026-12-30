@@ -152,6 +152,64 @@ describe('piece overlay schema', () => {
     expect(result.success).toBe(false);
   });
 
+  it('accepts a buy-link override whose listing ID matches the piece', () => {
+    const result = pieceOverlaySchema.safeParse(validOverlay);
+    expect(result.success).toBe(true);
+    expect(result.data?.etsyShareSaveUrl).toBe(validOverlay.etsyShareSaveUrl);
+  });
+
+  it('rejects a buy-link override whose listing ID does not match the piece', () => {
+    const result = pieceOverlaySchema.safeParse({
+      ...validOverlay,
+      etsyShareSaveUrl: 'https://karaftart.etsy.com/listing/1000002/other-mug',
+    });
+    expect(result.success).toBe(false);
+    expect(JSON.stringify(result.error?.issues ?? [])).toMatch(
+      /listing ID 1000002 does not match piece listing ID 1000001/,
+    );
+  });
+
+  it('rejects a buy-link override with no parseable listing ID', () => {
+    const result = pieceOverlaySchema.safeParse({
+      ...validOverlay,
+      etsyShareSaveUrl: 'https://karaftart.etsy.com',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a buy-link override that uses http', () => {
+    const result = pieceOverlaySchema.safeParse({
+      ...validOverlay,
+      etsyShareSaveUrl: 'http://karaftart.etsy.com/listing/1000001/fixture-mug',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a buy-link override on another host', () => {
+    const result = pieceOverlaySchema.safeParse({
+      ...validOverlay,
+      etsyShareSaveUrl: 'https://www.etsy.com/listing/1000001/fixture-mug',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a buy-link override that contains a query or fragment', () => {
+    expect(
+      pieceOverlaySchema.safeParse({
+        ...validOverlay,
+        etsyShareSaveUrl:
+          'https://karaftart.etsy.com/listing/1000001/fixture-mug?utm_source=seller',
+      }).success,
+    ).toBe(false);
+    expect(
+      pieceOverlaySchema.safeParse({
+        ...validOverlay,
+        etsyShareSaveUrl:
+          'https://karaftart.etsy.com/listing/1000001/fixture-mug#reviews',
+      }).success,
+    ).toBe(false);
+  });
+
   it('accepts owner care confirmation with an ISO date', () => {
     const result = pieceOverlaySchema.safeParse({
       ...validOverlay,

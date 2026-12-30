@@ -1,9 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import {
-  resolveShareSaveUrl,
-  shareSaveUrlMatchesListingId,
-} from '../etsy/share-save';
+import { resolveShareSaveUrl } from '../etsy/share-save';
 import type { PieceOverlay } from '../schemas/overlay';
 import type { EtsySnapshot, EtsySnapshotListing } from '../schemas/snapshot';
 import { mapAvailability, type PieceAvailability, type AvailabilityLabel } from './availability';
@@ -200,6 +197,7 @@ function mergePublishedPiece(
     listingId: listing.listing_id,
     listingUrl: listing.url,
     overlayUrl: source.overlay.etsyShareSaveUrl,
+    piece: source.slug,
   });
 
   return {
@@ -245,9 +243,7 @@ function mergePublishedPiece(
       : null,
     etsyUrl: listing.url,
     etsyShareSaveUrl,
-    etsyShareSaveVerified:
-      Boolean(source.overlay.etsyShareSaveUrl) &&
-      shareSaveUrlMatchesListingId(etsyShareSaveUrl, listing.listing_id),
+    etsyShareSaveVerified: Boolean(source.overlay.etsyShareSaveUrl),
     images,
     video: mergeVideo(listing, source.filePath, projectRoot),
   };
