@@ -83,7 +83,7 @@ Every screen in this section includes the shared footer, with the trademark noti
 - **Legal page `/terms/` and `/privacy/` (C-01):** shared template on `--color-bg`, built from existing components and tokens. Top to bottom:
   1. Header (no active main-nav item; Terms and Privacy are not added to the main navigation).
   2. Breadcrumb: `Home / Terms` or `Home / Privacy`; the last item is `aria-current="page"`.
-  3. H1, page-title style: `Terms of use` or `Privacy policy`. The browser title uses the same name followed by `— Karaft Art`.
+  3. H1, page-title style: `Terms of use` or `Privacy policy`. The browser title uses the same name followed by ` · Karaft Art`.
   4. Last-updated line, 16px below the H1: `Last updated 30 December 2026`, using the actual date of the approved text, with a `<time datetime="YYYY-MM-DD">` element. Sans body size, `--color-muted`.
   5. Prose column, 32px below the date: one left-aligned column aligned with the page gutter, `max-inline-size: min(100%, 68ch)`, sans body text in `--color-text`. Paragraphs and lists are separated by 16px. Each section starts with an H2 using the card-title type size (30/34 desktop, 23/25 mobile) for comfortable reading, 48px above the heading and 16px below it; optional subsections use H3 at 20/28 sans Demi Bold. Links are `--color-accent`, underlined; links opening a new tab are announced as usual.
   6. Bottom divider (1px `--color-border`), then a text link to the other legal page: `Read the privacy policy →` or `Read the terms of use →`.

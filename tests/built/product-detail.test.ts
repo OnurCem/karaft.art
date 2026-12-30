@@ -125,8 +125,8 @@ describe('built product detail pages', () => {
 
       expect(root.querySelectorAll('h1')).toHaveLength(1);
       expect(root.querySelectorAll('title')).toHaveLength(1);
-      expect(title.endsWith(' — Karaft Art')).toBe(true);
-      expect(title.length).toBeGreaterThan(' — Karaft Art'.length);
+      expect(title.endsWith(' · Karaft Art')).toBe(true);
+      expect(title.length).toBeGreaterThan(' · Karaft Art'.length);
       expect(description.length).toBeGreaterThan(0);
       expect(description).not.toMatch(/etsyListingId|careVerified/);
       expect(canonical).toBe(`https://karaft.art/pieces/${slug}/`);

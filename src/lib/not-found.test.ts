@@ -19,7 +19,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../..');
 describe('404 page copy', () => {
   it('uses the design-board heading and short recovery copy', () => {
     expect(NOT_FOUND_HEADING).toBe("This piece isn't here");
-    expect(NOT_FOUND_DOCUMENT_TITLE).toBe('Page not found — Karaft Art');
+    expect(NOT_FOUND_DOCUMENT_TITLE).toBe('Page not found · Karaft Art');
     expect(NOT_FOUND_META_DESCRIPTION).toBe(
       'This page is not on the Karaft Art site.',
     );

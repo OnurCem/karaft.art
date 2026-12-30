@@ -9,8 +9,7 @@ export const HOME_TODO_PLACEHOLDER = '[TODO: home copy pending]';
 
 export const HOME_PAGE_PATH = '/';
 
-export const HOME_DOCUMENT_TITLE =
-  'Wheel-thrown stoneware for everyday rituals — Karaft Art';
+export const HOME_DOCUMENT_TITLE = 'Home · Karaft Art';
 
 export const HOME_META_DESCRIPTION =
   'Small-batch ceramic mugs, cups, and plates crafted in Izmir, Turkey.';

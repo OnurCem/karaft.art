@@ -1,6 +1,6 @@
 export const STUDIO_PAGE_PATH = '/studio-and-care/';
 
-export const STUDIO_DOCUMENT_TITLE = 'Studio & care — Karaft Art';
+export const STUDIO_DOCUMENT_TITLE = 'Studio & care · Karaft Art';
 
 export const STUDIO_META_DESCRIPTION =
   'How our stoneware takes shape and how to look after the pieces you bring home.';

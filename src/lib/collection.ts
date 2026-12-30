@@ -82,7 +82,7 @@ export function pieceCountLabel(count: number): string {
 }
 
 export function collectionDocumentTitle(title: string): string {
-  return `${title} — Karaft Art`;
+  return `${title} · Karaft Art`;
 }
 
 export function collectionFaqHeading(

@@ -42,10 +42,10 @@ describe('built legal pages', () => {
     expect(terms.querySelector('h1')?.text.trim()).toBe('Terms of use');
     expect(privacy.querySelector('h1')?.text.trim()).toBe('Privacy policy');
     expect(terms.querySelector('title')?.text.trim()).toBe(
-      'Terms of use — Karaft Art',
+      'Terms of use · Karaft Art',
     );
     expect(privacy.querySelector('title')?.text.trim()).toBe(
-      'Privacy policy — Karaft Art',
+      'Privacy policy · Karaft Art',
     );
   });
 

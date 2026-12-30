@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Karaft Art">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Karaft Art">
+  <!-- Interim typographic K. Swap this file when the final Karaft Art mark arrives. -->
   <rect width="32" height="32" fill="#FAF8F5"/>
   <path fill="#1F1D1A" d="M7.2 5.5h5.1v8.05L19.55 5.5H25l-8.55 9.55L25.4 26.5h-5.7l-7.4-9.15V26.5H7.2V5.5z"/>
 </svg>

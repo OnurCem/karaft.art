@@ -45,6 +45,8 @@ export default defineConfig({
     sitemap({
       filter: (page) => {
         const pathname = new URL(page).pathname;
+        // Keep temporary review routes out of every sitemap, including
+        // non-production builds that still emit those pages with noindex.
         if (pathname.startsWith('/_')) {
           return false;
         }

@@ -22,6 +22,7 @@ import {
   productCanonicalPath,
   productDocumentTitle,
   productMetaDescription,
+  productOgImage,
   productPriceText,
   productSpecificationRows,
   productSubtitle,
@@ -93,6 +94,22 @@ const jsonLd = productJsonLd({
   listingId: etsyListingId,
   production: isKaraftProductionBuild(),
 });
+const ogChoice = productOgImage(mature, piece.data.images);
+const ogPieceImage = ogChoice.kind === 'piece' ? ogChoice.image : undefined;
+const pieceOg = ogPieceImage
+  ? await getImage({
+      src: ogPieceImage.src,
+      width: ogPieceImage.width ?? ogPieceImage.src.width,
+      height: ogPieceImage.height ?? ogPieceImage.src.height,
+      fit: 'contain',
+    })
+  : null;
+const ogImageWidth = pieceOg
+  ? Number(pieceOg.attributes.width ?? ogPieceImage?.src.width)
+  : undefined;
+const ogImageHeight = pieceOg
+  ? Number(pieceOg.attributes.height ?? ogPieceImage?.src.height)
+  : undefined;
 ---
 
 <BaseLayout
@@ -100,6 +117,11 @@ const jsonLd = productJsonLd({
   description={description}
   canonicalPath={canonicalPath}
   currentNav={category}
+  ogType="product"
+  ogImage={pieceOg?.src}
+  ogImageAlt={ogPieceImage?.alt}
+  ogImageWidth={ogImageWidth}
+  ogImageHeight={ogImageHeight}
 >
   <JsonLd slot="jsonld" data={jsonLd} />
   <article

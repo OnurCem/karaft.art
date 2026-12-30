@@ -3,7 +3,7 @@ import { COLLECTION_SLUGS } from './schemas/ids';
 import { ETSY_SHOP_URL } from './site';
 
 /** Document title for the static 404 page. */
-export const NOT_FOUND_DOCUMENT_TITLE = 'Page not found — Karaft Art';
+export const NOT_FOUND_DOCUMENT_TITLE = 'Page not found · Karaft Art';
 
 /** Meta description. No product or catalog claims. */
 export const NOT_FOUND_META_DESCRIPTION =

@@ -17,6 +17,7 @@
     "test:e2e": "npm run build && playwright test",
     "sync:etsy": "node scripts/sync-etsy.mjs",
     "new-piece": "node scripts/new-piece.mjs",
+    "generate:brand": "node scripts/generate-brand-assets.mjs",
     "astro": "astro"
   },
   "dependencies": {
@@ -28,6 +29,7 @@
     "@astrojs/check": "0.9.12",
     "@playwright/test": "1.66.1",
     "node-html-parser": "^9.1.0",
+    "sharp": "^0.35.6",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }
