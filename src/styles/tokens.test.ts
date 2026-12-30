@@ -103,6 +103,10 @@ describe('design tokens', () => {
       }
     }
   });
+
+  it('sets the media aspect token to 3 / 2', () => {
+    expect(tokens.get('--media-aspect')).toBe('3 / 2');
+  });
 });
 
 describe('global styles', () => {
@@ -134,6 +138,15 @@ describe('global styles', () => {
   it('defines the darker-rust small-accent utility', () => {
     expect(globalCss).toMatch(
       /\.small-accent\s*\{[^}]*color:\s*var\(--color-accent-hover\)/,
+    );
+  });
+
+  it('defines a shared media frame that contains images and video on the surface color', () => {
+    expect(globalCss).toMatch(
+      /\.media-frame\s*\{[^}]*aspect-ratio:\s*var\(--media-aspect\);[^}]*background:\s*var\(--color-surface\);/,
+    );
+    expect(globalCss).toMatch(
+      /\.media-frame\s+:is\(img,\s*video\)\s*\{[^}]*inline-size:\s*100%;[^}]*block-size:\s*100%;[^}]*object-fit:\s*contain;[^}]*object-position:\s*center;/,
     );
   });
 });

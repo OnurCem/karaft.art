@@ -185,6 +185,23 @@
       scroll-behavior: auto;
     }
   }
+
+  /*
+    Shared 3:2 media frame. Photos, video, and posters stay whole and
+    centered on Soft Clay. Child media fills the frame so the reset's
+    block-size: auto cannot leave unused space.
+  */
+  .media-frame {
+    aspect-ratio: var(--media-aspect);
+    background: var(--color-surface);
+  }
+
+  .media-frame :is(img, video) {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+    object-position: center;
+  }
 }
 
 /* Unlayered so future component animations and transitions also stop. */
