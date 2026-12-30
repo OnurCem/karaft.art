@@ -3,8 +3,8 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 
 /**
- * Astro ignores pages whose path segments start with `_`, so the temporary
- * style guide is injected at `/_styleguide/` from a public source file.
+ * Astro ignores pages whose path segments start with `_`, so temporary
+ * internal pages are injected from `src/internal/`.
  */
 /** @returns {import('astro').AstroIntegration} */
 function internalPages() {
@@ -15,6 +15,10 @@ function internalPages() {
         injectRoute({
           pattern: '/_styleguide',
           entrypoint: './src/internal/styleguide.astro',
+        });
+        injectRoute({
+          pattern: '/_pieces',
+          entrypoint: './src/internal/pieces.astro',
         });
       },
     },

@@ -10,6 +10,7 @@ export {
   imageRoleSchema,
   pieceCategorySchema,
   publishedListingStateSchema,
+  type ImageRole,
 } from './ids';
 export {
   COLLECTION_REVIEW_STATUSES,
@@ -19,6 +20,7 @@ export {
   type CollectionReviewStatus,
 } from './collection';
 export { pieceOverlaySchema, type PieceOverlay } from './overlay';
+export { pieceEntrySchema, type PieceEntryData } from './piece';
 export {
   etsySnapshotListingSchema,
   etsySnapshotSchema,

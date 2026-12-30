@@ -1,0 +1,128 @@
+---
+import { Image } from 'astro:assets';
+import { getCollection } from 'astro:content';
+import '../styles/global.css';
+
+const pieces = (await getCollection('pieces')).sort((left, right) =>
+  left.id.localeCompare(right.id),
+);
+---
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <meta name="generator" content={Astro.generator} />
+    <title>Merged pieces | Karaft Art</title>
+  </head>
+  <body>
+    <main class="pieces-debug">
+      <header>
+        <h1>Merged pieces</h1>
+        <p>
+          Temporary listing of every published piece after the snapshot and
+          overlay merge. Not linked from the site and excluded from search
+          indexing.
+        </p>
+      </header>
+
+      <p data-piece-count={pieces.length}>{pieces.length} published pieces</p>
+
+      <ul class="pieces-debug__list">
+        {
+          pieces.map((piece) => {
+            const cover = piece.data.images[0];
+            return (
+              <li
+                class="pieces-debug__item"
+                data-piece-slug={piece.id}
+                data-listing-id={piece.data.etsyListingId}
+                data-availability={piece.data.availability}
+                data-availability-label={piece.data.availabilityLabel}
+              >
+                {cover && (
+                  <div class="pieces-debug__frame">
+                    <Image
+                      src={cover.src}
+                      alt={cover.alt}
+                      width={cover.src.width}
+                      height={cover.src.height}
+                      fit="contain"
+                      loading="lazy"
+                    />
+                  </div>
+                )}
+                <div>
+                  <h2>{piece.data.title}</h2>
+                  <p>
+                    <span data-piece-state>{piece.data.availabilityLabel}</span>
+                    {' · '}
+                    {piece.data.category}
+                    {' · '}
+                    {piece.id}
+                  </p>
+                  <p>
+                    Listing {piece.data.etsyListingId}
+                    {piece.data.price
+                      ? ` · ${piece.data.price.value.toFixed(2)} ${piece.data.price.currency}`
+                      : ' · price omitted'}
+                  </p>
+                  <p>
+                    <a href={piece.data.etsyShareSaveUrl}>Share & Save listing</a>
+                  </p>
+                </div>
+              </li>
+            );
+          })
+        }
+      </ul>
+    </main>
+  </body>
+</html>
+
+<style>
+  .pieces-debug {
+    gap: var(--space-6);
+  }
+
+  .pieces-debug__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    list-style: none;
+  }
+
+  .pieces-debug__item {
+    display: grid;
+    grid-template-columns: minmax(12rem, 18rem) 1fr;
+    gap: var(--gap);
+    align-items: start;
+  }
+
+  /* Product frame is 3:2. Non-3:2 media is contained, never cropped or stretched. */
+  .pieces-debug__frame {
+    aspect-ratio: 3 / 2;
+    background-color: var(--color-surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .pieces-debug__frame :global(img) {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+    object-position: center;
+  }
+
+  @media (max-width: 899px) {
+    .pieces-debug__item {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

@@ -1,96 +1,103 @@
-import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Loader } from 'astro/loaders';
-import { parse as parseYaml } from 'yaml';
+import { mergePieces, mergedPieceData } from './merge-pieces';
+import { readOverlayFiles } from './overlay-files';
+import { readSnapshotFile, resolveSnapshotPath } from './snapshot';
 
-const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
-
-export interface PiecesOverlayStubLoaderOptions {
+export interface PiecesLoaderOptions {
   /** Directory of overlay markdown files, relative to the project root. */
-  base?: string;
+  overlayBase?: string;
 }
 
 /**
- * Stub loader for T-003: reads piece overlays only.
- * T-005 replaces this with the snapshot merge described in ADR 0001.
+ * Custom loader that merges the Etsy snapshot with editorial overlays (ADR 0001).
  */
-export function piecesOverlayStubLoader(
-  options: PiecesOverlayStubLoaderOptions = {},
-): Loader {
-  const base = options.base ?? './src/content/pieces';
+export function piecesLoader(options: PiecesLoaderOptions = {}): Loader {
+  const overlayBase = options.overlayBase ?? './src/content/pieces';
 
   return {
-    name: 'pieces-overlay-stub',
-    load: async ({ store, parseData, renderMarkdown, generateDigest, logger, config }) => {
+    name: 'pieces-snapshot-overlay',
+    load: async ({
+      store,
+      parseData,
+      renderMarkdown,
+      generateDigest,
+      logger,
+      config,
+      watcher,
+    }) => {
       store.clear();
 
-      const directory = path.resolve(fileURLToPath(config.root), base);
-      let filenames: string[] = [];
+      const projectRoot = fileURLToPath(config.root);
+      const overlayDirectory = path.resolve(projectRoot, overlayBase);
+      const snapshotPath = resolveSnapshotPath(projectRoot);
+      const snapshot = readSnapshotFile(snapshotPath);
+      const overlays = await readOverlayFiles(overlayDirectory, projectRoot);
 
-      try {
-        filenames = (await readdir(directory))
-          .filter((name) => name.endsWith('.md'))
-          .sort();
-      } catch (error) {
-        if (isNotFoundError(error)) {
-          logger.info(`No overlay directory at ${base}; pieces collection is empty.`);
-          return;
-        }
-        throw error;
+      if (overlays.length === 0) {
+        logger.info(`No overlay directory at ${overlayBase}; pieces collection is empty.`);
       }
 
-      for (const filename of filenames) {
-        const absolutePath = path.join(directory, filename);
-        const filePath = path.relative(fileURLToPath(config.root), absolutePath);
-        const raw = await readFile(absolutePath, 'utf8');
-        const { data } = parseOverlayMarkdown(raw, filename);
-        const id = filename.replace(/\.md$/, '');
+      const { published, unpublished } = mergePieces({
+        snapshot,
+        overlays,
+        projectRoot,
+      });
 
+      for (const item of unpublished) {
+        switch (item.reason) {
+          case 'no-overlay':
+            logger.info(
+              `Listing ${item.listingId} has no overlay and is not published.`,
+            );
+            break;
+          case 'unverified-listing-id':
+            logger.warn(
+              `Overlay ${item.slug} listing ID ${item.listingId} is unverified and is not published.`,
+            );
+            break;
+          case 'retired':
+            logger.info(
+              `Overlay ${item.slug} listing ID ${item.listingId} is retired and is not published.`,
+            );
+            break;
+          case 'private':
+            logger.info(
+              `Listing ${item.listingId} is private and is not published.`,
+            );
+            break;
+          default: {
+            const exhaustive: never = item.reason;
+            throw new Error(`Unhandled unpublished reason: ${String(exhaustive)}`);
+          }
+        }
+      }
+
+      for (const piece of published) {
+        const absolutePath = path.resolve(projectRoot, piece.filePath);
         const parsed = await parseData({
-          id,
-          data,
-          filePath,
+          id: piece.slug,
+          data: mergedPieceData(piece),
+          filePath: piece.filePath,
         });
 
         store.set({
-          id,
+          id: piece.slug,
           data: parsed,
-          body: raw,
-          filePath,
-          digest: generateDigest(raw),
-          rendered: await renderMarkdown(raw, { fileURL: pathToFileURL(absolutePath) }),
+          body: piece.raw,
+          filePath: piece.filePath,
+          digest: generateDigest(`${piece.raw}\n${JSON.stringify(parsed)}`),
+          rendered: await renderMarkdown(piece.body, {
+            fileURL: pathToFileURL(absolutePath),
+          }),
         });
+      }
+
+      if (watcher) {
+        watcher.add(snapshotPath);
+        watcher.add(overlayDirectory);
       }
     },
   };
-}
-
-function parseOverlayMarkdown(
-  raw: string,
-  filename: string,
-): { data: Record<string, unknown>; body: string } {
-  const match = FRONTMATTER_PATTERN.exec(raw);
-  if (!match) {
-    throw new Error(`Overlay ${filename} is missing YAML frontmatter.`);
-  }
-
-  const parsed: unknown = parseYaml(match[1] ?? '');
-  if (parsed === null || parsed === undefined) {
-    return { data: {}, body: match[2] ?? '' };
-  }
-  if (typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(`Overlay ${filename} frontmatter must be a YAML mapping.`);
-  }
-
-  return { data: parsed as Record<string, unknown>, body: match[2] ?? '' };
-}
-
-function isNotFoundError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === 'ENOENT'
-  );
 }
