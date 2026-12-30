@@ -233,7 +233,8 @@ export function faqPageJsonLd(
 
 /**
  * Organization JSON-LD for the home page. Logo is omitted until Karaft Art
- * supplies a real logo asset. `sameAs` is the Share & Save shop URL.
+ * supplies a real logo asset. `sameAs` is the Share & Save shop URL and must
+ * satisfy the same Etsy href rule as Offer urls (T-022, T-026).
  */
 export function organizationJsonLd(
   site: URL | string | undefined,

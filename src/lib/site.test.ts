@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ETSY_SHOP_URL, ETSY_TRADEMARK_NOTICE, SITE_TAGLINE } from './site';
+import {
+  APPROVED_CONTACT_EMAIL,
+  ETSY_SHOP_URL,
+  ETSY_TRADEMARK_NOTICE,
+  SITE_TAGLINE,
+} from './site';
 
 describe('site constants', () => {
   it('keeps the Etsy shop link as the plain Share & Save host URL', () => {
@@ -14,5 +19,11 @@ describe('site constants', () => {
 
   it('describes the studio with accurate ceramics wording', () => {
     expect(SITE_TAGLINE).toBe('Handmade ceramics from Izmir, Turkey.');
+  });
+
+  it('exposes a single approved mailto contact constant', () => {
+    expect(typeof APPROVED_CONTACT_EMAIL).toBe('string');
+    expect(APPROVED_CONTACT_EMAIL).toBe(APPROVED_CONTACT_EMAIL.trim());
+    expect(APPROVED_CONTACT_EMAIL.includes('?')).toBe(false);
   });
 });

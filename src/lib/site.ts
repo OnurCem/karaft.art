@@ -17,3 +17,10 @@ export const INSTAGRAM_URL = 'https://www.instagram.com/karaftart/';
 export const SITE_NAME = 'Karaft Art';
 export const SITE_TAGLINE = 'Handmade ceramics from Izmir, Turkey.';
 export const SITE_LOCATION_LINE = 'Karaft Art · Izmir, Turkey';
+
+/**
+ * Approved contact address for mailto links. Empty until Onur supplies a
+ * monitored address (C-05). The Etsy link scanner allows mailto only for
+ * this exact address.
+ */
+export const APPROVED_CONTACT_EMAIL = '';
