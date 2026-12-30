@@ -1,0 +1,320 @@
+---
+import { Image } from 'astro:assets';
+import Breadcrumb from '../components/Breadcrumb.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import studioHeroImage from '../assets/studio/studio-hero-placeholder.png';
+import {
+  STUDIO_BREADCRUMB,
+  STUDIO_CARE_COLUMNS,
+  STUDIO_CARE_HEADING,
+  STUDIO_DOCUMENT_TITLE,
+  STUDIO_EYEBROW,
+  STUDIO_HEADING,
+  STUDIO_HERO_IMAGE_ALT,
+  STUDIO_LEDE,
+  STUDIO_META_DESCRIPTION,
+  STUDIO_NARRATIVE,
+  STUDIO_PAGE_PATH,
+  type StudioCareColumnId,
+} from '../lib/studio';
+
+function careIconPath(id: StudioCareColumnId): string {
+  switch (id) {
+    case 'dishwasher':
+      return 'M5 8h14v11H5V8Zm2-3h10v3H7V5Zm3 7h4';
+    case 'microwave':
+      return 'M4 7h16v10H4V7Zm3 3h6v4H7V10Zm9 1.5h1.5M16 13h1.5';
+    case 'everyday':
+      return 'M4 13c0 3.3 3.6 6 8 6s8-2.7 8-6M7 13c.8-3.2 3.2-5.5 5-5.5s4.2 2.3 5 5.5';
+    default: {
+      const exhaustive: never = id;
+      throw new Error(`Unhandled studio care column: ${String(exhaustive)}`);
+    }
+  }
+}
+---
+
+<BaseLayout
+  title={STUDIO_DOCUMENT_TITLE}
+  description={STUDIO_META_DESCRIPTION}
+  canonicalPath={STUDIO_PAGE_PATH}
+  currentNav="studio"
+>
+  <div class="studio-page" data-studio-page>
+    <div class="studio-page__intro">
+      <Breadcrumb
+        items={[
+          { name: 'Home', href: '/' },
+          { name: STUDIO_BREADCRUMB },
+        ]}
+      />
+
+      <section class="studio-hero" data-studio-hero aria-labelledby="studio-heading">
+        <div class="studio-hero__copy">
+          <p class="studio-hero__eyebrow">{STUDIO_EYEBROW}</p>
+          <h1 id="studio-heading">{STUDIO_HEADING}</h1>
+          <div class="prose studio-hero__lede">
+            <p>{STUDIO_LEDE}</p>
+          </div>
+        </div>
+
+        <figure class="studio-hero__media">
+          {/*
+            Replace `src/assets/studio/studio-hero-placeholder.png` with Onur's
+            studio photograph. The 3:2 frame and containment rule stay the same.
+          */}
+          <div class="media-frame studio-hero__frame" data-studio-photo>
+            <Image
+              src={studioHeroImage}
+              alt={STUDIO_HERO_IMAGE_ALT}
+              width={studioHeroImage.width}
+              height={studioHeroImage.height}
+              fit="contain"
+              loading="eager"
+              decoding="async"
+            />
+          </div>
+        </figure>
+      </section>
+    </div>
+
+    <hr class="studio-page__rule" />
+
+    <section class="studio-narrative" data-studio-narrative>
+      {
+        STUDIO_NARRATIVE.map((column) => (
+          <section
+            class="studio-narrative__column"
+            aria-labelledby={`studio-${column.id}-heading`}
+          >
+            <h2 id={`studio-${column.id}-heading`}>{column.heading}</h2>
+            <div class="prose studio-narrative__body">
+              {column.paragraphs.map((paragraph) => (
+                <p>{paragraph}</p>
+              ))}
+            </div>
+          </section>
+        ))
+      }
+    </section>
+
+    <section
+      class="studio-care"
+      data-studio-care
+      aria-labelledby="studio-care-heading"
+    >
+      <h2 id="studio-care-heading">{STUDIO_CARE_HEADING}</h2>
+      <ul class="studio-care__list">
+        {
+          STUDIO_CARE_COLUMNS.map((column) => (
+            <li class="studio-care__item" data-studio-care-column={column.id}>
+              <svg
+                class="studio-care__icon"
+                viewBox="0 0 24 24"
+                width="24"
+                height="24"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d={careIconPath(column.id)}
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <h3>{column.heading}</h3>
+              <div class="prose studio-care__body">
+                <p>{column.body}</p>
+              </div>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  :global(main:has(> .studio-page)) {
+    gap: 0;
+    padding-inline: 0;
+    padding-block: 0;
+  }
+
+  .studio-page {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--color-bg);
+  }
+
+  .studio-page__intro,
+  .studio-narrative {
+    padding-inline: var(--gutter);
+  }
+
+  .studio-page__intro {
+    padding-block-start: var(--space-8);
+  }
+
+  .studio-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+    margin-block-start: var(--space-6);
+    align-items: center;
+  }
+
+  .studio-hero__copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-inline-size: 0;
+  }
+
+  .studio-hero__eyebrow {
+    margin: 0;
+    color: var(--color-accent);
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .studio-hero h1 {
+    margin-block-start: var(--space-4);
+  }
+
+  .studio-hero__lede {
+    margin-block-start: var(--space-4);
+    max-inline-size: 28rem;
+    color: var(--color-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .studio-hero__media {
+    margin: 0;
+    min-inline-size: 0;
+  }
+
+  .studio-hero__frame {
+    inline-size: 100%;
+  }
+
+  .studio-hero__frame :global(picture) {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .studio-page__rule {
+    inline-size: auto;
+    margin-block: var(--space-9) 0;
+    margin-inline: var(--gutter);
+    border: 0;
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .studio-narrative {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+    padding-block: var(--space-9);
+  }
+
+  .studio-narrative__column {
+    min-inline-size: 0;
+  }
+
+  .studio-narrative h2,
+  .studio-care h2 {
+    font-size: var(--text-section-title);
+    line-height: var(--leading-section-title);
+  }
+
+  .studio-narrative__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-block-start: var(--space-4);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .studio-care {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-7);
+    padding-block: var(--space-9);
+    padding-inline: var(--gutter);
+    background-color: var(--color-surface);
+  }
+
+  .studio-care__list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+    list-style: none;
+  }
+
+  .studio-care__item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-3);
+    row-gap: var(--space-3);
+    align-items: center;
+    min-inline-size: 0;
+  }
+
+  .studio-care__icon {
+    color: var(--color-accent);
+  }
+
+  .studio-care h3 {
+    font-family: var(--font-serif);
+    font-size: var(--text-card-title);
+    font-weight: 400;
+    line-height: var(--leading-card-title);
+  }
+
+  .studio-care__body {
+    grid-column: 1 / -1;
+    color: var(--color-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  @media (min-width: 900px) {
+    .studio-hero {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: var(--space-8);
+    }
+
+    .studio-narrative {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-8);
+    }
+
+    .studio-care__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-8);
+    }
+
+    .studio-care__item {
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+    }
+
+    .studio-care__body {
+      grid-column: auto;
+    }
+  }
+</style>
