@@ -24,6 +24,10 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'astro/zod';
+import {
+  isKaraftShareSaveUrl as isCanonicalKaraftShareSaveUrl,
+  overlayBuyUrlError as sharedOverlayBuyUrlError,
+} from '../src/lib/etsy/share-save.ts';
 
 export const ETSY_API_BASE = 'https://openapi.etsy.com/v3/application';
 export const DEFAULT_SHOP_ID = '38820490';
@@ -139,22 +143,7 @@ function urlHasUserinfoOrPort(value, parsed) {
  * @returns {boolean}
  */
 export function isKaraftShareSaveUrl(value) {
-  if (typeof value !== 'string' || value.trim() === '') {
-    return false;
-  }
-
-  let parsed;
-  try {
-    parsed = new URL(value);
-  } catch {
-    return false;
-  }
-
-  return (
-    parsed.protocol === 'https:' &&
-    parsed.hostname === KARAFT_ETSY_HOST &&
-    !urlHasUserinfoOrPort(value, parsed)
-  );
+  return isCanonicalKaraftShareSaveUrl(value);
 }
 
 /**
@@ -168,48 +157,11 @@ export function isKaraftShareSaveUrl(value) {
  */
 function overlayBuyUrlError(filename, listingId, value) {
   const piece = filename.replace(/\.md$/, '');
-  const prefix = `Overlay ${piece} (listing ${listingId})`;
-
-  if (typeof value !== 'string' || value.trim() === '' || value !== value.trim()) {
-    return `${prefix}: etsyShareSaveUrl is missing or not a usable URL.`;
-  }
-
-  let parsed;
-  try {
-    parsed = new URL(value);
-  } catch {
-    return `${prefix}: etsyShareSaveUrl is not a valid URL.`;
-  }
-
-  if (parsed.protocol !== 'https:') {
-    return `${prefix}: etsyShareSaveUrl must use https on ${KARAFT_ETSY_HOST}.`;
-  }
-  if (parsed.hostname !== KARAFT_ETSY_HOST) {
-    return `${prefix}: etsyShareSaveUrl must be an https URL on ${KARAFT_ETSY_HOST} without userinfo or a port.`;
-  }
-  if (parsed.username !== '' || parsed.password !== '') {
-    return `${prefix}: etsyShareSaveUrl must not contain userinfo.`;
-  }
-  if (urlHasUserinfoOrPort(value, parsed)) {
-    return `${prefix}: etsyShareSaveUrl must not contain a port.`;
-  }
-  if (value.includes('?') || parsed.search !== '') {
-    return `${prefix}: etsyShareSaveUrl must not contain a query string.`;
-  }
-  if (value.includes('#') || parsed.hash !== '') {
-    return `${prefix}: etsyShareSaveUrl must not contain a fragment.`;
-  }
-
-  const match = /^\/listing\/(\d+)(?:\/|$)/.exec(parsed.pathname);
-  const urlListingId = match?.[1] ?? null;
-  if (!urlListingId) {
-    return `${prefix}: etsyShareSaveUrl has no parseable /listing/<id>/ path.`;
-  }
-  if (urlListingId !== listingId) {
-    return `${prefix}: etsyShareSaveUrl listing ID ${urlListingId} does not match piece listing ID ${listingId}.`;
-  }
-
-  return null;
+  return sharedOverlayBuyUrlError({
+    piece,
+    listingId,
+    url: typeof value === 'string' ? value : '',
+  });
 }
 
 /**

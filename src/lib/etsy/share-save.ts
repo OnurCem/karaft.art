@@ -1,25 +1,99 @@
 /** Karaft Art Share & Save host. Production Etsy links stay on this host (ADR 0006). */
 export const KARAFT_ETSY_HOST = 'karaftart.etsy.com';
 
-const SHARE_SAVE_LISTING_PATH = /^\/listing\/(\d+)(?:\/|$)/;
-const EXPLICIT_PORT_PATTERN = /^https:\/\/[^/?#]*:\d+/i;
+/**
+ * Canonical listing buy URL: lowercase https host, `/listing/<id>/<slug>`,
+ * no trailing slash. Matches `tests/built/external-links.test.ts`, which is
+ * stricter than the T-026 scanner's optional trailing slash.
+ */
+export const CANONICAL_LISTING_PATH_PATTERN =
+  /^\/listing\/(\d+)\/([A-Za-z0-9._~-]+)$/;
 
-function urlHasUserinfoOrPort(value: string, parsed: URL): boolean {
-  return (
-    parsed.username !== '' ||
-    parsed.password !== '' ||
-    parsed.port !== '' ||
-    EXPLICIT_PORT_PATTERN.test(value)
-  );
+const CANONICAL_LISTING_URL_PATTERN =
+  /^https:\/\/karaftart\.etsy\.com\/listing\/(\d+)\/([A-Za-z0-9._~-]+)$/;
+
+const RAW_ABSOLUTE_URL_PATTERN =
+  /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)(\/[^?#]*)?/;
+
+interface RawAbsoluteUrl {
+  scheme: string;
+  authority: string;
+  pathname: string;
 }
 
-export function isKaraftShareSaveUrl(value: string): boolean {
+function parseRawAbsoluteUrl(value: string): RawAbsoluteUrl | null {
+  const match = RAW_ABSOLUTE_URL_PATTERN.exec(value);
+  if (!match?.[1] || match[2] === undefined) {
+    return null;
+  }
+  return {
+    scheme: match[1],
+    authority: match[2],
+    pathname: match[3] ?? '/',
+  };
+}
+
+function authorityHasUserinfoOrPort(authority: string): boolean {
+  return authority.includes('@') || authority.includes(':');
+}
+
+function isDotSegment(segment: string): boolean {
+  return segment === '.' || segment === '..';
+}
+
+function canonicalListingParts(
+  pathname: string,
+): { listingId: string; slug: string } | null {
+  const match = CANONICAL_LISTING_PATH_PATTERN.exec(pathname);
+  const listingId = match?.[1];
+  const slug = match?.[2];
+  if (!listingId || !slug || isDotSegment(slug)) {
+    return null;
+  }
+  return { listingId, slug };
+}
+
+function listingIdFromRawPath(pathname: string): string | null {
+  const match = /^\/listing\/(\d+)(?:\/|$)/.exec(pathname);
+  return match?.[1] ?? null;
+}
+
+/**
+ * True when `value` is already the canonical listing buy URL:
+ * `https://karaftart.etsy.com/listing/<id>/<slug>` with no trailing slash,
+ * encoding, extra segments, query, fragment, userinfo or port.
+ */
+export function isKaraftCanonicalListingUrl(value: string): boolean {
+  if (value !== value.trim() || value.length === 0) {
+    return false;
+  }
+  const match = CANONICAL_LISTING_URL_PATTERN.exec(value);
+  const slug = match?.[2];
+  return Boolean(slug && !isDotSegment(slug));
+}
+
+export function isKaraftShareSaveUrl(value: unknown): boolean {
+  if (typeof value !== 'string' || value !== value.trim() || value.length === 0) {
+    return false;
+  }
+  const raw = parseRawAbsoluteUrl(value);
+  if (!raw) {
+    return false;
+  }
+  if (raw.scheme !== 'https' || raw.authority !== KARAFT_ETSY_HOST) {
+    return false;
+  }
+  if (authorityHasUserinfoOrPort(raw.authority)) {
+    return false;
+  }
   try {
     const url = new URL(value);
     return (
       url.protocol === 'https:' &&
       url.hostname === KARAFT_ETSY_HOST &&
-      !urlHasUserinfoOrPort(value, url)
+      url.username === '' &&
+      url.password === '' &&
+      url.port === ''
     );
   } catch {
     return false;
@@ -28,35 +102,51 @@ export function isKaraftShareSaveUrl(value: string): boolean {
 
 /**
  * Overlay buy URLs must be a clean Share & Save listing link: https on
- * karaftart.etsy.com, a `/listing/<id>/` path, and no query, fragment,
- * userinfo or port.
+ * karaftart.etsy.com, a `/listing/<id>/<slug>` path, and no query, fragment,
+ * userinfo, port, encoding, extra segments or trailing slash.
  */
 export function isKaraftOverlayBuyUrl(value: string): boolean {
-  if (!isKaraftShareSaveUrl(value)) {
-    return false;
+  return isKaraftCanonicalListingUrl(value);
+}
+
+function fallbackListingPath(pathname: string): string | null {
+  if (pathname.includes('%') || pathname.includes('\\')) {
+    return null;
   }
-  if (value.includes('?') || value.includes('#')) {
-    return false;
+  const segments = pathname.split('/');
+  if (segments.some((segment) => isDotSegment(segment))) {
+    return null;
   }
-  try {
-    const url = new URL(value);
-    if (url.search !== '' || url.hash !== '') {
-      return false;
-    }
-    return SHARE_SAVE_LISTING_PATH.test(url.pathname);
-  } catch {
-    return false;
-  }
+  const withoutTrailingSlash =
+    pathname.length > 1 && pathname.endsWith('/')
+      ? pathname.slice(0, -1)
+      : pathname;
+  return canonicalListingParts(withoutTrailingSlash) ? withoutTrailingSlash : null;
 }
 
 /**
- * Keep only the https Share & Save origin and path. Query strings and
- * fragments are dropped entirely so buy links cannot carry tracking or
- * affiliate parameters (C-08).
+ * Keep only the https Share & Save origin and a canonical listing path.
+ * Query strings and fragments are dropped so buy links cannot carry tracking
+ * or affiliate parameters (C-08). A single trailing slash on the listing path
+ * is stripped; any other non-canonical path is rejected.
  */
 export function canonicalizeShareSaveUrl(value: string): string {
-  const url = new URL(value);
-  return `https://${KARAFT_ETSY_HOST}${url.pathname}`;
+  const raw = parseRawAbsoluteUrl(value);
+  if (!raw) {
+    throw new Error(`Share & Save URL is not a valid absolute URL: ${value}`);
+  }
+  if (authorityHasUserinfoOrPort(raw.authority)) {
+    throw new Error(
+      `Share & Save URL must not contain userinfo or a port: ${value}`,
+    );
+  }
+  const canonicalPath = fallbackListingPath(raw.pathname);
+  if (!canonicalPath) {
+    throw new Error(
+      `Share & Save URL must use a canonical /listing/<id>/<slug> path: ${value}`,
+    );
+  }
+  return `https://${KARAFT_ETSY_HOST}${canonicalPath}`;
 }
 
 /**
@@ -72,12 +162,15 @@ export function shareSaveUrlFromListingUrl(listingUrl: string): string {
  * Returns null when the URL is not a listing link.
  */
 export function shareSaveListingId(value: string): string | null {
+  if (isKaraftCanonicalListingUrl(value)) {
+    return CANONICAL_LISTING_URL_PATTERN.exec(value)?.[1] ?? null;
+  }
   try {
     const canonical = canonicalizeShareSaveUrl(value);
-    const match = SHARE_SAVE_LISTING_PATH.exec(new URL(canonical).pathname);
-    return match?.[1] ?? null;
+    return CANONICAL_LISTING_URL_PATTERN.exec(canonical)?.[1] ?? null;
   } catch {
-    return null;
+    const raw = parseRawAbsoluteUrl(value);
+    return raw ? listingIdFromRawPath(raw.pathname) : null;
   }
 }
 
@@ -108,38 +201,39 @@ export function overlayBuyUrlError(options: OverlayBuyUrlCheck): string | null {
     return `${prefix}: overlay etsyShareSaveUrl is missing or not a usable URL`;
   }
 
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
+  const raw = parseRawAbsoluteUrl(url);
+  if (!raw) {
     return `${prefix}: overlay etsyShareSaveUrl is not a valid URL`;
   }
 
-  if (parsed.protocol !== 'https:') {
+  if (raw.scheme !== 'https') {
     return `${prefix}: overlay etsyShareSaveUrl must use https on ${KARAFT_ETSY_HOST}`;
   }
-  if (parsed.hostname !== KARAFT_ETSY_HOST) {
-    return `${prefix}: overlay etsyShareSaveUrl must be on ${KARAFT_ETSY_HOST}`;
-  }
-  if (parsed.username !== '' || parsed.password !== '') {
+  if (raw.authority.includes('@')) {
     return `${prefix}: overlay etsyShareSaveUrl must not contain userinfo`;
   }
-  if (urlHasUserinfoOrPort(url, parsed)) {
+  if (raw.authority.includes(':')) {
     return `${prefix}: overlay etsyShareSaveUrl must not contain a port`;
   }
-  if (url.includes('?') || parsed.search !== '') {
+  if (raw.authority !== KARAFT_ETSY_HOST) {
+    return `${prefix}: overlay etsyShareSaveUrl must be on ${KARAFT_ETSY_HOST}`;
+  }
+  if (url.includes('?')) {
     return `${prefix}: overlay etsyShareSaveUrl must not contain a query string`;
   }
-  if (url.includes('#') || parsed.hash !== '') {
+  if (url.includes('#')) {
     return `${prefix}: overlay etsyShareSaveUrl must not contain a fragment`;
   }
 
-  const urlListingId = SHARE_SAVE_LISTING_PATH.exec(parsed.pathname)?.[1] ?? null;
-  if (!urlListingId) {
+  const rawListingId = listingIdFromRawPath(raw.pathname);
+  if (!rawListingId) {
     return `${prefix}: overlay etsyShareSaveUrl has no parseable /listing/<id>/ path`;
   }
-  if (urlListingId !== listingId) {
-    return `${prefix}: overlay etsyShareSaveUrl listing ID ${urlListingId} does not match piece listing ID ${listingId}`;
+  if (rawListingId !== listingId) {
+    return `${prefix}: overlay etsyShareSaveUrl listing ID ${rawListingId} does not match piece listing ID ${listingId}`;
+  }
+  if (!isKaraftCanonicalListingUrl(url)) {
+    return `${prefix}: overlay etsyShareSaveUrl must be the canonical listing URL https://${KARAFT_ETSY_HOST}/listing/<id>/<slug> with no trailing slash, encoding, extra segments or dot segments`;
   }
 
   return null;
@@ -169,9 +263,14 @@ export function resolveShareSaveUrl(options: {
   }
 
   const derived = shareSaveUrlFromListingUrl(options.listingUrl);
-  if (!isKaraftShareSaveUrl(derived)) {
+  if (!isKaraftCanonicalListingUrl(derived)) {
     throw new Error(
       `Listing ${options.listingId} field url: Share & Save URL must be an https URL on ${KARAFT_ETSY_HOST}`,
+    );
+  }
+  if (!shareSaveUrlMatchesListingId(derived, options.listingId)) {
+    throw new Error(
+      `Listing ${options.listingId} field url: Share & Save URL listing ID does not match`,
     );
   }
   return derived;

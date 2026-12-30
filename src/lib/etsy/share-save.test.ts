@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertOverlayBuyUrl,
   canonicalizeShareSaveUrl,
+  isKaraftCanonicalListingUrl,
   isKaraftOverlayBuyUrl,
   isKaraftShareSaveUrl,
   overlayBuyUrlError,
@@ -190,5 +191,108 @@ describe('overlay buy URL guard', () => {
         testCase.url,
       ).toMatch(testCase.pattern);
     }
+  });
+
+  it('covers spoofed hosts, uppercase hosts, slug variants, encoding, extra segments, trailing slashes, empty userinfo or port, and dot segments', () => {
+    const cases = [
+      {
+        url: 'https://karaftart.etsy.com.evil.com/listing/9000000001/speckled-latte-mug',
+        pattern: /karaftart\.etsy\.com/,
+      },
+      {
+        url: 'https://evil-karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+        pattern: /karaftart\.etsy\.com/,
+      },
+      {
+        url: 'https://KARAFTART.ETSY.COM/listing/9000000001/speckled-latte-mug',
+        pattern: /karaftart\.etsy\.com/,
+      },
+      {
+        url: 'HTTPS://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+        pattern: /https/,
+      },
+      {
+        url: 'https://karaftart.etsy.com/listing/9000000001',
+        pattern: /canonical listing URL/,
+      },
+      {
+        url: 'https://karaftart.etsy.com/listing/9000000001/',
+        pattern: /canonical listing URL/,
+      },
+      {
+        url: 'https://karaftart.etsy.com/listing/9000000001/Speckled-Latte-Mug',
+        pattern: null,
+      },
+      {
+        url: 'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug/',
+        pattern: /canonical listing URL/,
+      },
+      {
+        url: 'https://karaftart.etsy.com/listing/9000000001/speckled%2Dlatte%2Dmug',
+        pattern: /canonical listing URL/,
+      },
+      {
+        url: 'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug/extra',
+        pattern: /canonical listing URL/,
+      },
+      {
+        url: 'https://@karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+        pattern: /userinfo/,
+      },
+      {
+        url: 'https://karaftart.etsy.com:/listing/9000000001/speckled-latte-mug',
+        pattern: /port/,
+      },
+      {
+        url: 'https://karaftart.etsy.com/listing/9000000001/../9000000001/speckled-latte-mug',
+        pattern: /listing ID|canonical listing URL/,
+      },
+      {
+        url: 'https://karaftart.etsy.com/listing/9000000001/.',
+        pattern: /canonical listing URL/,
+      },
+      {
+        url: 'https://karaftart.etsy.com/listing/9000000001/..',
+        pattern: /canonical listing URL/,
+      },
+    ] as const;
+
+    for (const testCase of cases) {
+      if (testCase.pattern === null) {
+        expect(isKaraftOverlayBuyUrl(testCase.url), testCase.url).toBe(true);
+        expect(
+          overlayBuyUrlError({ piece, listingId, url: testCase.url }),
+          testCase.url,
+        ).toBeNull();
+        continue;
+      }
+      expect(isKaraftOverlayBuyUrl(testCase.url), testCase.url).toBe(false);
+      expect(isKaraftCanonicalListingUrl(testCase.url), testCase.url).toBe(false);
+      expect(
+        overlayBuyUrlError({ piece, listingId, url: testCase.url }),
+        testCase.url,
+      ).toMatch(testCase.pattern);
+    }
+  });
+
+  it('never emits a non-canonical fallback URL', () => {
+    expect(
+      canonicalizeShareSaveUrl(
+        'https://www.etsy.com/listing/9000000001/speckled-latte-mug/',
+      ),
+    ).toBe(CLEAN);
+    expect(() =>
+      canonicalizeShareSaveUrl(
+        'https://www.etsy.com/listing/9000000001/speckled-latte-mug/extra',
+      ),
+    ).toThrow(/canonical/);
+    expect(() =>
+      resolveShareSaveUrl({
+        listingId: '9000000001',
+        listingUrl: CLEAN,
+        overlayUrl: `${CLEAN}/`,
+        piece,
+      }),
+    ).toThrow(/canonical listing URL/);
   });
 });
