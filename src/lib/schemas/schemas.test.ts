@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import {
+  collectionSchema,
+  etsySnapshotListingSchema,
+  etsySnapshotSchema,
+  pieceOverlaySchema,
+} from './index';
+
+const validOverlay = {
+  etsyListingId: '1000001',
+  category: 'mugs',
+  glaze: 'Oat speckle',
+  specLine: '350 ml · Oat Speckle',
+  specifications: {
+    capacity: '350 ml / 11.8 US fl oz',
+    clayAndFiring: 'Stoneware, cone 6',
+  },
+  care: {
+    foodSafe: true,
+    leadFree: true,
+    microwaveSafe: true,
+    dishwasherSafe: true,
+  },
+  careVerified: false,
+  pairsWith: ['fixture-cup'],
+  featured: true,
+  sortOrder: 1,
+  imageRoles: {
+    '2000001': 'front',
+    '2000002': 'rim',
+  },
+  fulfillment: 'made-to-order',
+  etsyShareSaveUrl: 'https://example.test/share/1000001',
+};
+
+const validListing = {
+  listing_id: '1000001',
+  shop_id: '10001',
+  title: 'Fixture stoneware mug',
+  description: 'A synthetic listing used only in tests.',
+  state: 'active',
+  quantity: 2,
+  price: {
+    amount: 4200,
+    divisor: 100,
+    currency_code: 'USD',
+  },
+  url: 'https://example.test/listing/1000001',
+  images: [
+    {
+      listing_image_id: '2000001',
+      rank: 1,
+      url_fullxfull: 'https://example.test/images/2000001.jpg',
+      full_width: 1600,
+      full_height: 1200,
+      alt_text: 'Front view of a synthetic mug',
+      hex_code: 'C4B8A8',
+    },
+  ],
+  videos: [
+    {
+      video_id: '3000001',
+      video_url: 'https://example.test/videos/3000001.mp4',
+      thumbnail_url: 'https://example.test/videos/3000001.jpg',
+      width: 1600,
+      height: 1200,
+      video_state: 'active',
+    },
+  ],
+  tags: ['mug', 'stoneware'],
+};
+
+const validSnapshot = {
+  shop_id: '10001',
+  generated_at: '2026-12-30T00:00:00.000Z',
+  listings: [validListing],
+  retired_listing_ids: ['1000009'],
+};
+
+const validCollection = {
+  title: 'Mugs',
+  intro: 'Everyday stoneware mugs from the studio.',
+  buyingGuide: {
+    heading: 'Find your daily mug',
+    sections: [
+      { title: 'Capacity', body: 'Choose a size that matches how you drink.' },
+      { title: 'Handle', body: 'A comfortable handle matters for daily use.' },
+      { title: 'Glaze', body: 'Each glaze fires a little differently.' },
+      { title: 'Care', body: 'Follow the verified care notes on each piece.' },
+      { title: 'Gifting', body: 'Sold-out pieces stay listed for reference.' },
+    ],
+  },
+  faqs: [
+    { question: 'Are the mugs food safe?', answer: 'Only when the overlay marks care as verified.' },
+    { question: 'Where do I buy?', answer: 'Every purchase goes to the matching Etsy listing.' },
+    { question: 'What if a piece is sold out?', answer: 'The page stays up with a View Similar link.' },
+    { question: 'Do you ship?', answer: 'Shipping is handled by Etsy on the listing page.' },
+  ],
+};
+
+describe('piece overlay schema', () => {
+  it('accepts a valid overlay', () => {
+    const result = pieceOverlaySchema.safeParse(validOverlay);
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects an overlay without etsyListingId', () => {
+    const { etsyListingId: _omitted, ...withoutId } = validOverlay;
+    const result = pieceOverlaySchema.safeParse(withoutId);
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects an unknown category', () => {
+    const result = pieceOverlaySchema.safeParse({
+      ...validOverlay,
+      category: 'bowls',
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe('Etsy snapshot schema', () => {
+  it('accepts a valid snapshot', () => {
+    const result = etsySnapshotSchema.safeParse(validSnapshot);
+    expect(result.success).toBe(true);
+  });
+
+  it('accepts a sold-out listing', () => {
+    const result = etsySnapshotListingSchema.safeParse({
+      ...validListing,
+      state: 'sold_out',
+      quantity: 0,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects a snapshot listing with an unrecognized state', () => {
+    const result = etsySnapshotListingSchema.safeParse({
+      ...validListing,
+      state: 'draft',
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe('collection schema', () => {
+  it('accepts a valid collection', () => {
+    const result = collectionSchema.safeParse(validCollection);
+    expect(result.success).toBe(true);
+  });
+});
