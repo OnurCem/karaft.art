@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   STUDIO_CARE_COLUMNS,
   STUDIO_CARE_HEADING,
+  STUDIO_CARE_LISTING_SENTENCE,
   STUDIO_DOCUMENT_TITLE,
+  STUDIO_FORBIDDEN_CARE_PHRASES,
   STUDIO_HEADING,
   STUDIO_HERO_IMAGE_ALT,
   STUDIO_HERO_IMAGE_FILE,
   STUDIO_LEDE,
   STUDIO_NARRATIVE,
   STUDIO_PAGE_PATH,
+  studioCopyFields,
 } from './studio';
 
 describe('studio page copy', () => {
@@ -21,27 +24,26 @@ describe('studio page copy', () => {
     );
   });
 
-  it('keeps the two narrative columns and three care columns from PDF p.9', () => {
+  it('keeps two narrative columns and three care columns', () => {
     expect(STUDIO_NARRATIVE.map((column) => column.heading)).toEqual([
       'From the wheel to the kiln',
-      'Clay, glaze & food contact',
+      'Clay & glaze',
     ]);
     expect(STUDIO_CARE_HEADING).toBe('Caring for stoneware');
-    expect(STUDIO_CARE_COLUMNS.map((column) => column.heading)).toEqual([
-      'Dishwasher',
-      'Microwave',
-      'Everyday care',
-    ]);
+    expect(STUDIO_CARE_COLUMNS).toHaveLength(3);
+    expect(STUDIO_NARRATIVE[1]?.paragraphs).toContain(
+      STUDIO_CARE_LISTING_SENTENCE,
+    );
+    expect(STUDIO_CARE_LISTING_SENTENCE).toBe(
+      'Care details for each piece are listed on its Etsy page.',
+    );
   });
 
-  it('asks visitors to check the specific piece instead of making blanket care claims', () => {
-    const careText = STUDIO_CARE_COLUMNS.map((column) => column.body).join(' ');
-    expect(careText).toMatch(/Check whether your piece is dishwasher safe/);
-    expect(careText).toMatch(/Microwave only when approved for the piece/);
-    expect(careText).not.toMatch(/all (pieces|mugs|stoneware) are/i);
-    expect(STUDIO_NARRATIVE[1]?.paragraphs.join(' ')).toMatch(
-      /Check the specific piece/,
-    );
+  it('keeps studio copy free of unverified food-contact and appliance-care wording', () => {
+    const copy = studioCopyFields().join('\n').toLowerCase();
+    for (const phrase of STUDIO_FORBIDDEN_CARE_PHRASES) {
+      expect(copy, phrase).not.toContain(phrase);
+    }
   });
 
   it('marks the hero image as a replaceable placeholder', () => {

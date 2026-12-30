@@ -37,7 +37,7 @@ for (const viewport of [
         page.getByRole('heading', { name: 'From the wheel to the kiln' }),
       ).toBeVisible();
       await expect(
-        page.getByRole('heading', { name: 'Clay, glaze & food contact' }),
+        page.getByRole('heading', { name: 'Clay & glaze' }),
       ).toBeVisible();
       await expect(
         page.getByRole('heading', { name: 'Caring for stoneware' }),
@@ -108,6 +108,42 @@ for (const viewport of [
         return doc.scrollWidth - doc.clientWidth;
       });
       expect(overflow).toBeLessThanOrEqual(1);
+
+      if (viewport.width >= 1440) {
+        const headingLines = await page
+          .locator('[data-studio-narrative] h2')
+          .evaluateAll((headings) =>
+            headings.map((heading) => {
+              const style = getComputedStyle(heading);
+              const lineHeight = Number.parseFloat(style.lineHeight);
+              return heading.getBoundingClientRect().height / lineHeight;
+            }),
+          );
+        for (const lines of headingLines) {
+          expect(lines).toBeLessThan(1.4);
+        }
+      }
+
+      if (viewport.width <= 390) {
+        const indent = await page
+          .locator('[data-studio-care-column]')
+          .first()
+          .evaluate((item) => {
+            const heading = item.querySelector('h3');
+            const body = item.querySelector('.studio-care__body');
+            if (!heading || !body) {
+              return null;
+            }
+            return {
+              headingLeft: heading.getBoundingClientRect().left,
+              bodyLeft: body.getBoundingClientRect().left,
+            };
+          });
+        expect(indent).toBeTruthy();
+        expect(indent?.bodyLeft ?? 0).toBeGreaterThanOrEqual(
+          (indent?.headingLeft ?? 0) - 1,
+        );
+      }
     });
 
     test('standalone links keep a 44px hit area', async ({ page }) => {

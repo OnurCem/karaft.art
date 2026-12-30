@@ -22,6 +22,10 @@ export const STUDIO_HERO_IMAGE_FILE = 'src/assets/studio/studio-hero-placeholder
 export const STUDIO_HERO_IMAGE_ALT =
   'Placeholder studio photograph. Karaft Art will replace this frame with a photo of throwing on the wheel.';
 
+/** Exact listing-care sentence required for the Studio & Care page. */
+export const STUDIO_CARE_LISTING_SENTENCE =
+  'Care details for each piece are listed on its Etsy page.';
+
 export const STUDIO_NARRATIVE = [
   {
     id: 'wheel-to-kiln',
@@ -32,11 +36,11 @@ export const STUDIO_NARRATIVE = [
     ],
   },
   {
-    id: 'clay-glaze-food',
-    heading: 'Clay, glaze & food contact',
+    id: 'clay-glaze',
+    heading: 'Clay & glaze',
     paragraphs: [
-      'Stoneware clay and glaze are chosen together for each piece. The product specifications name the clay body, firing temperature and glaze, and the listing identifies surfaces confirmed for food contact.',
-      'Check the specific piece when you have a question about food-safe finishes, especially if two complementary pieces use different glazes.',
+      'Stoneware clay and glaze are chosen together for each piece. The product specifications name the clay body, firing temperature and glaze.',
+      STUDIO_CARE_LISTING_SENTENCE,
     ],
   },
 ] as const;
@@ -44,25 +48,51 @@ export const STUDIO_NARRATIVE = [
 export const STUDIO_CARE_HEADING = 'Caring for stoneware';
 
 /**
- * Instructional care notes from PDF p.9 and p.10. Each column tells the
- * visitor to check the specific piece. These are not blanket product claims.
+ * The Studio & Care page is static and does not read piece care flags.
+ * Column copy therefore stays free of food-contact, dishwasher and microwave
+ * wording. Piece pages render those claims only from verified care data.
  */
 export const STUDIO_CARE_COLUMNS = [
-  {
-    id: 'dishwasher',
-    heading: 'Dishwasher',
-    body: 'Check whether your piece is dishwasher safe. If it is, give the pieces room so rims and handles do not touch.',
-  },
-  {
-    id: 'microwave',
-    heading: 'Microwave',
-    body: 'Microwave only when approved for the piece. Avoid taking stoneware straight from the refrigerator into a hot appliance.',
-  },
   {
     id: 'everyday',
     heading: 'Everyday care',
     body: 'Let a hot piece cool before rinsing. A soft sponge and warm, soapy water are sufficient for routine hand washing.',
   },
+  {
+    id: 'cooling',
+    heading: 'Cooling',
+    body: 'Let a warm piece cool before rinsing or washing, and avoid sudden temperature changes.',
+  },
+  {
+    id: 'listing',
+    heading: 'The listing',
+    body: STUDIO_CARE_LISTING_SENTENCE,
+  },
 ] as const;
 
 export type StudioCareColumnId = (typeof STUDIO_CARE_COLUMNS)[number]['id'];
+
+export const STUDIO_FORBIDDEN_CARE_PHRASES = [
+  'food contact',
+  'food-safe',
+  'food safe',
+  'dishwasher',
+  'microwave',
+  'lead-free',
+] as const;
+
+export function studioCopyFields(): string[] {
+  return [
+    STUDIO_DOCUMENT_TITLE,
+    STUDIO_META_DESCRIPTION,
+    STUDIO_LEDE,
+    STUDIO_HERO_IMAGE_ALT,
+    STUDIO_CARE_LISTING_SENTENCE,
+    ...STUDIO_NARRATIVE.flatMap((column) => [
+      column.heading,
+      ...column.paragraphs,
+    ]),
+    STUDIO_CARE_HEADING,
+    ...STUDIO_CARE_COLUMNS.flatMap((column) => [column.heading, column.body]),
+  ];
+}

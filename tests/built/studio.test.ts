@@ -8,7 +8,9 @@ import {
   STUDIO_BREADCRUMB,
   STUDIO_CARE_COLUMNS,
   STUDIO_CARE_HEADING,
+  STUDIO_CARE_LISTING_SENTENCE,
   STUDIO_DOCUMENT_TITLE,
+  STUDIO_FORBIDDEN_CARE_PHRASES,
   STUDIO_HEADING,
   STUDIO_HERO_IMAGE_ALT,
   STUDIO_LEDE,
@@ -103,7 +105,7 @@ describe('built Studio & Care page', () => {
       );
       expect(body).toBeTruthy();
       for (const paragraph of column.paragraphs) {
-        expect(body?.text).toContain(paragraph);
+            expect(body?.text).toContain(paragraph);
       }
     }
 
@@ -169,12 +171,13 @@ describe('built Studio & Care page', () => {
 
     for (const link of links) {
       const href = link.getAttribute('href') ?? '';
+      expect(href).toBe(ETSY_SHOP_URL);
+      expect(href).not.toMatch(/[?#]/);
       const url = new URL(href);
       expect(url.protocol).toBe('https:');
       expect(url.hostname).toBe('karaftart.etsy.com');
       expect(url.search).toBe('');
       expect(url.hash).toBe('');
-      expect(href.startsWith(ETSY_SHOP_URL)).toBe(true);
     }
 
     expect(html).not.toMatch(/www\.etsy\.com\/shop/i);
@@ -188,5 +191,34 @@ describe('built Studio & Care page', () => {
   it('includes /studio-and-care/ in the sitemap', () => {
     const sitemap = readFileSync(join(distDir, 'sitemap-0.xml'), 'utf8');
     expect(sitemap).toContain('https://karaft.art/studio-and-care/');
+  });
+
+  it('omits unverified food-contact, dishwasher, microwave and lead-free wording from the built studio page', () => {
+    const { html, root } = readStudio();
+    const searchable = [
+      html,
+      root.text,
+      root.querySelector('meta[name="description"]')?.getAttribute('content') ??
+        '',
+      root.querySelector('meta[property="og:title"]')?.getAttribute('content') ??
+        '',
+      root
+        .querySelector('meta[property="og:description"]')
+        ?.getAttribute('content') ?? '',
+      root
+        .querySelector('meta[property="og:image:alt"]')
+        ?.getAttribute('content') ?? '',
+      ...root.querySelectorAll('[alt]').map((node) => node.getAttribute('alt') ?? ''),
+      ...root
+        .querySelectorAll('script[type="application/ld+json"]')
+        .map((node) => node.innerHTML),
+    ]
+      .join('\n')
+      .toLowerCase();
+
+    expect(root.text).toContain(STUDIO_CARE_LISTING_SENTENCE);
+    for (const phrase of STUDIO_FORBIDDEN_CARE_PHRASES) {
+      expect(searchable, phrase).not.toContain(phrase);
+    }
   });
 });

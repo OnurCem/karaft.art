@@ -20,12 +20,12 @@ import {
 
 function careIconPath(id: StudioCareColumnId): string {
   switch (id) {
-    case 'dishwasher':
-      return 'M5 8h14v11H5V8Zm2-3h10v3H7V5Zm3 7h4';
-    case 'microwave':
-      return 'M4 7h16v10H4V7Zm3 3h6v4H7V10Zm9 1.5h1.5M16 13h1.5';
     case 'everyday':
       return 'M4 13c0 3.3 3.6 6 8 6s8-2.7 8-6M7 13c.8-3.2 3.2-5.5 5-5.5s4.2 2.3 5 5.5';
+    case 'cooling':
+      return 'M12 4v3M12 17v3M7 8.5 5 7M17 8.5 19 7M8 12h8';
+    case 'listing':
+      return 'M7 5h10v14H7V5Zm3 4h4M10 12h4M10 15h3';
     default: {
       const exhaustive: never = id;
       throw new Error(`Unhandled studio care column: ${String(exhaustive)}`);
@@ -285,7 +285,7 @@ function careIconPath(id: StudioCareColumnId): string {
   }
 
   .studio-care__body {
-    grid-column: 1 / -1;
+    grid-column: 2;
     color: var(--color-muted);
     font-family: var(--font-sans);
     font-size: var(--text-body);
@@ -315,6 +315,12 @@ function careIconPath(id: StudioCareColumnId): string {
 
     .studio-care__body {
       grid-column: auto;
+    }
+  }
+
+  @media (min-width: 1440px) {
+    .studio-narrative h2 {
+      white-space: nowrap;
     }
   }
 </style>
