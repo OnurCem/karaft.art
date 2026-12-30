@@ -1,0 +1,8 @@
+---
+import CollectionLayout from '../layouts/CollectionLayout.astro';
+import { loadCollectionPage } from '../lib/collection-page';
+
+const { collection, pieces } = await loadCollectionPage('cups');
+---
+
+<CollectionLayout slug="cups" collection={collection} pieces={pieces} />
