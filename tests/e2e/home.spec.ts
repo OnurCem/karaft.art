@@ -108,6 +108,20 @@ for (const viewport of [
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
         'Wheel-thrown stoneware for everyday rituals.',
       );
+      const pageHeight = await page.evaluate(() => document.body.scrollHeight);
+      for (let offset = 0; offset < pageHeight; offset += 600) {
+        await page.evaluate((top) => window.scrollTo(0, top), offset);
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.locator('img').evaluateAll((images) =>
+        Promise.all(
+          images.map((image) =>
+            image instanceof HTMLImageElement
+              ? image.decode().catch(() => undefined)
+              : undefined,
+          ),
+        ),
+      );
       await page.screenshot({
         path: `${screenshotDir}/home-${viewport.name}.png`,
         fullPage: true,
