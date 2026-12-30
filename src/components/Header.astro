@@ -93,15 +93,44 @@ const menuId = 'mobile-menu';
 </header>
 
 <script>
+  const desktopQuery = window.matchMedia('(min-width: 900px)');
+
+  function backgroundRegions(): HTMLElement[] {
+    return [
+      document.querySelector('a.skip-link'),
+      document.querySelector('.site-header__logo'),
+      document.querySelector('main'),
+      document.querySelector('footer'),
+    ].filter((node): node is HTMLElement => node instanceof HTMLElement);
+  }
+
+  function setBackgroundInert(inert: boolean): void {
+    for (const node of backgroundRegions()) {
+      node.inert = inert;
+    }
+  }
+
   function setupMobileMenu(details: HTMLDetailsElement): void {
     const summary = details.querySelector('summary');
     if (!(summary instanceof HTMLElement)) {
       return;
     }
 
+    const menuFocusables = (): HTMLElement[] => [
+      summary,
+      ...details.querySelectorAll<HTMLElement>('#mobile-menu a[href]'),
+    ];
+
     const syncExpanded = (): void => {
       summary.setAttribute('aria-expanded', details.open ? 'true' : 'false');
-      summary.setAttribute('aria-label', details.open ? 'Close menu' : 'Open menu');
+      summary.setAttribute(
+        'aria-label',
+        details.open ? 'Close menu' : 'Open menu',
+      );
+    };
+
+    const syncInert = (): void => {
+      setBackgroundInert(details.open && !desktopQuery.matches);
     };
 
     const closeMenu = (): void => {
@@ -114,19 +143,59 @@ const menuId = 'mobile-menu';
 
     details.addEventListener('toggle', () => {
       syncExpanded();
+      syncInert();
       if (!details.open && document.activeElement !== summary) {
         summary.focus();
       }
     });
 
     details.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
+      if (!details.open || event.key !== 'Tab') {
+        return;
+      }
+
+      const items = menuFocusables();
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) {
+        return;
+      }
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && details.open) {
         event.preventDefault();
         closeMenu();
       }
     });
 
+    document.addEventListener('focusin', (event) => {
+      if (!details.open || desktopQuery.matches) {
+        return;
+      }
+      const target = event.target;
+      if (target instanceof Node && !details.contains(target)) {
+        summary.focus();
+      }
+    });
+
+    desktopQuery.addEventListener('change', () => {
+      if (desktopQuery.matches && details.open) {
+        details.open = false;
+      }
+      syncInert();
+    });
+
     syncExpanded();
+    syncInert();
   }
 
   for (const details of document.querySelectorAll<HTMLDetailsElement>(
@@ -313,7 +382,7 @@ const menuId = 'mobile-menu';
     justify-content: space-between;
     gap: var(--space-4);
     min-block-size: 56px;
-    block-size: 56px;
+    padding-block: var(--space-3);
     border-block-end: 1px solid var(--color-border);
     color: var(--color-text);
     font-family: var(--font-serif);

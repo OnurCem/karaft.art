@@ -8,6 +8,9 @@ const MENU_LINKS = [
   { href: 'https://karaftart.etsy.com', name: /Visit Etsy Shop/ },
 ] as const;
 
+const MOBILE_WIDTHS = [320, 390, 768] as const;
+const MENU_PAGES = ['/', '/404.html'] as const;
+
 async function tabUntil(
   page: Page,
   predicate: () => Promise<boolean>,
@@ -20,6 +23,28 @@ async function tabUntil(
     await page.keyboard.press('Tab');
   }
   throw new Error(`Could not reach ${label} with Tab`);
+}
+
+async function focusedIsInsideOpenMenu(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const menu = document.querySelector('details[data-mobile-menu]');
+    const active = document.activeElement;
+    return Boolean(menu && active && menu.contains(active));
+  });
+}
+
+async function openMenuWithKeyboard(page: Page): Promise<void> {
+  const toggle = page.locator('summary.site-header__toggle');
+  await tabUntil(
+    page,
+    async () => toggle.evaluate((node) => node === document.activeElement),
+    'the menu toggle',
+  );
+  await page.keyboard.press('Enter');
+  await expect(page.locator('details[data-mobile-menu]')).toHaveAttribute(
+    'open',
+    '',
+  );
 }
 
 test.describe('skip link', () => {
@@ -76,5 +101,72 @@ test.describe('mobile menu keyboard', () => {
     await expect(menu).not.toHaveAttribute('open');
     await expect(toggle).toBeFocused();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  for (const path of MENU_PAGES) {
+    for (const width of MOBILE_WIDTHS) {
+      test(`keeps Tab and Shift+Tab inside the open menu on ${path} at ${width}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(path);
+        await openMenuWithKeyboard(page);
+
+        for (let step = 0; step < 12; step += 1) {
+          await page.keyboard.press('Tab');
+          expect(await focusedIsInsideOpenMenu(page)).toBe(true);
+        }
+
+        for (let step = 0; step < 12; step += 1) {
+          await page.keyboard.press('Shift+Tab');
+          expect(await focusedIsInsideOpenMenu(page)).toBe(true);
+        }
+      });
+
+      test(`closes with Escape from every focused menu control on ${path} at ${width}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(path);
+
+        const toggle = page.locator('summary.site-header__toggle');
+        const menu = page.locator('details[data-mobile-menu]');
+        const focusTargets = [
+          toggle,
+          ...MENU_LINKS.map((link) =>
+            page.locator(`#mobile-menu a[href="${link.href}"]`),
+          ),
+        ];
+
+        for (const target of focusTargets) {
+          await openMenuWithKeyboard(page);
+          await target.focus();
+          await expect(target).toBeFocused();
+          await page.keyboard.press('Escape');
+          await expect(menu).not.toHaveAttribute('open');
+          await expect(toggle).toBeFocused();
+        }
+      });
+    }
+  }
+});
+
+test.describe('mobile menu without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('opens and closes from the toggle', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+
+    const menu = page.locator('details[data-mobile-menu]');
+    const toggle = page.locator('summary.site-header__toggle');
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(menu).toHaveAttribute('open', '');
+    await expect(page.locator('#mobile-menu a[href="/mugs/"]')).toBeVisible();
+
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(menu).not.toHaveAttribute('open');
   });
 });
