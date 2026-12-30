@@ -34,6 +34,9 @@ jobs:
       - name: Run built-output tests
         run: npm run test:dist
 
+      - name: Scan production-mode build for Etsy compliance
+        run: npx vitest run scripts/production-compliance-scan.test.ts
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 

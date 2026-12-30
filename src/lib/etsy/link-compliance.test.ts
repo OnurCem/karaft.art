@@ -3,11 +3,13 @@ import { APPROVED_CONTACT_EMAIL, ETSY_TRADEMARK_NOTICE } from '../site';
 import {
   formatComplianceIssues,
   isAllowedEtsyHref,
+  isAllowedMailtoHref,
   scanHtmlForEtsyCompliance,
   scanRedirectConfig,
 } from './link-compliance';
 
-const NOTICE = ETSY_TRADEMARK_NOTICE;
+const NOTICE =
+  "The term 'Etsy' is a trademark of Etsy, Inc. This Application uses Etsy's API, but is not endorsed or certified by Etsy.";
 const SHOP = 'https://karaftart.etsy.com';
 const LISTING =
   'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug';
@@ -73,8 +75,13 @@ describe('compliant fixture', () => {
         '@type': 'Product',
         offers: { '@type': 'Offer', url: LISTING },
       })}</script>
+      <script type="application/ld+json">${JSON.stringify({
+        '@type': 'Organization',
+        sameAs: [SHOP],
+      })}</script>
     `);
 
+    expect(NOTICE).toBe(ETSY_TRADEMARK_NOTICE);
     expect(formatComplianceIssues(scan(html))).toEqual([]);
   });
 });
@@ -141,14 +148,14 @@ describe('negative fixtures for each Etsy compliance rule', () => {
     ).toContain('etsy-url-outside-anchor');
   });
 
-  it('fails a JSON-LD Etsy URL that is not a compliant offer url', () => {
-    const sameAs = compliantPage(
+  it('fails a JSON-LD Etsy URL that is not a compliant offer or sameAs url', () => {
+    const badSameAs = compliantPage(
       `<script type="application/ld+json">${JSON.stringify({
         '@type': 'Organization',
-        sameAs: [SHOP],
+        sameAs: ['https://www.etsy.com/shop/KaraftArt'],
       })}</script>`,
     );
-    expect(rulesOf(sameAs)).toContain('etsy-url-outside-anchor');
+    expect(rulesOf(badSameAs)).toContain('etsy-url-outside-anchor');
 
     const badOffer = compliantPage(
       `<script type="application/ld+json">${JSON.stringify({
@@ -160,6 +167,17 @@ describe('negative fixtures for each Etsy compliance rule', () => {
       })}</script>`,
     );
     expect(rulesOf(badOffer)).toContain('etsy-href');
+
+    const offsiteOffer = compliantPage(
+      `<script type="application/ld+json">${JSON.stringify({
+        '@type': 'Product',
+        offers: {
+          '@type': 'Offer',
+          url: 'https://example.com/offer',
+        },
+      })}</script>`,
+    );
+    expect(rulesOf(offsiteOffer)).toContain('etsy-href');
   });
 
   it('fails a meta refresh', () => {
@@ -190,6 +208,34 @@ describe('negative fixtures for each Etsy compliance rule', () => {
         scripts: ['window.location = "https://karaftart.etsy.com";'],
       }),
     ).toContain('script-location');
+    expect(
+      rulesOf(compliantPage('<button onclick="location.href=\'/mugs/\'">Go</button>')),
+    ).toContain('script-location');
+    expect(
+      rulesOf(
+        compliantPage('<button onclick="location.assign(\'/mugs/\')">Go</button>'),
+      ),
+    ).toContain('script-location');
+    expect(
+      rulesOf(
+        compliantPage('<form onsubmit="location.replace(\'/mugs/\')"></form>'),
+      ),
+    ).toContain('script-location');
+    expect(
+      rulesOf(compliantPage('<script>location["href"]="/mugs/";</script>')),
+    ).toContain('script-location');
+    expect(
+      rulesOf(
+        compliantPage(
+          '<script>const l = window.location; l.href = "/mugs/";</script>',
+        ),
+      ),
+    ).toContain('script-location');
+    expect(
+      rulesOf(
+        compliantPage('<a href="javascript:location.href=\'/mugs/\'">Go</a>'),
+      ),
+    ).toContain('script-location');
   });
 
   it('fails known link-shortener hosts', () => {
@@ -204,6 +250,12 @@ describe('negative fixtures for each Etsy compliance rule', () => {
     ).toContain('shortener');
     expect(
       rulesOf(compliantPage('<a href="https://etsy.me/abc">Shop</a>')),
+    ).toContain('shortener');
+    expect(
+      rulesOf(compliantPage('<a href="https://short.io/abc">Shop</a>')),
+    ).toContain('shortener');
+    expect(
+      rulesOf(compliantPage('<a href="https://dub.sh/abc">Shop</a>')),
     ).toContain('shortener');
   });
 
@@ -239,11 +291,68 @@ describe('negative fixtures for each Etsy compliance rule', () => {
     ).toContain('footer-notice');
   });
 
-  it('fails mailto links while the approved contact address is empty', () => {
-    expect(APPROVED_CONTACT_EMAIL).toBe('');
+  it('fails a 12px notice even when body text is 16px', () => {
+    expect(
+      rulesOf(compliantPage(), {
+        css: `
+          :root { --color-text: #1F1D1A; --color-surface: #F2EDE4; }
+          body { font-size: 16px; }
+          .site-footer { background-color: var(--color-surface); }
+          .site-footer__notice { color: var(--color-text); font-size: 12px; }
+        `,
+      }),
+    ).toContain('footer-notice');
+  });
+
+  it('fails a footer wrapped in a hidden ancestor', () => {
+    const html = compliantPage().replace(
+      '<footer class="site-footer">',
+      '<div hidden><footer class="site-footer">',
+    ).replace('</footer>', '</footer></div>');
+    expect(rulesOf(html)).toContain('footer-notice');
+  });
+
+  it('fails an inline notice override of 6px at opacity 0.05', () => {
+    const html = compliantPage().replace(
+      'data-etsy-trademark-notice>',
+      'data-etsy-trademark-notice style="font-size:6px;opacity:0.05">',
+    );
+    expect(rulesOf(html)).toContain('footer-notice');
+  });
+
+  it('fails mailto links that are not the approved plain address', () => {
     expect(
       rulesOf(compliantPage('<a href="mailto:studio@example.test">Email</a>')),
     ).toContain('mailto');
+    if (APPROVED_CONTACT_EMAIL.trim().length > 0) {
+      expect(isAllowedMailtoHref(`mailto:${APPROVED_CONTACT_EMAIL}`)).toBe(true);
+      expect(
+        rulesOf(
+          compliantPage(`<a href="mailto:${APPROVED_CONTACT_EMAIL}">Email</a>`),
+        ),
+      ).not.toContain('mailto');
+    } else {
+      expect(isAllowedMailtoHref('mailto:studio@example.test')).toBe(false);
+    }
+    expect(
+      isAllowedMailtoHref(
+        `mailto:${APPROVED_CONTACT_EMAIL || 'studio@example.test'}?subject=hello`,
+      ),
+    ).toBe(false);
+  });
+
+  it('fails ping attributes and off-site form posts', () => {
+    expect(
+      rulesOf(compliantPage(`<a href="/mugs/" ping="https://karaft.art/track">Mugs</a>`)),
+    ).toContain('ping');
+    expect(
+      rulesOf(compliantPage('<form action="https://example.com/collect"></form>')),
+    ).toContain('form-action');
+    expect(
+      rulesOf(
+        compliantPage('<button formaction="https://example.com/collect">Send</button>'),
+      ),
+    ).toContain('form-action');
   });
 });
 
@@ -278,6 +387,20 @@ describe('hosting redirect configs', () => {
       scanRedirectConfig({
         filename: 'wrangler.toml',
         contents: '[[redirects]]\nto = "https://karaftart.etsy.com"\n',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+
+    expect(
+      scanRedirectConfig({
+        filename: 'astro.config.mjs',
+        contents: 'export default { redirects: { "/shop": "https://karaftart.etsy.com" } };',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+
+    expect(
+      scanRedirectConfig({
+        filename: '_headers',
+        contents: '/shop\n  Location: https://example.com\n',
       }).map((issue) => issue.rule),
     ).toContain('hosting-redirect');
   });

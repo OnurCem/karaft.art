@@ -21,7 +21,9 @@ describe('site constants', () => {
     expect(SITE_TAGLINE).toBe('Handmade ceramics from Izmir, Turkey.');
   });
 
-  it('keeps the approved mailto contact address empty until one is supplied', () => {
-    expect(APPROVED_CONTACT_EMAIL).toBe('');
+  it('exposes a single approved mailto contact constant', () => {
+    expect(typeof APPROVED_CONTACT_EMAIL).toBe('string');
+    expect(APPROVED_CONTACT_EMAIL).toBe(APPROVED_CONTACT_EMAIL.trim());
+    expect(APPROVED_CONTACT_EMAIL.includes('?')).toBe(false);
   });
 });

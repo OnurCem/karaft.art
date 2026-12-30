@@ -89,12 +89,16 @@ function findRedirectConfigs(): string[] {
 }
 
 describe('built Etsy link compliance', () => {
-  it('keeps the approved mailto contact address empty until one is supplied', () => {
-    expect(APPROVED_CONTACT_EMAIL).toBe('');
+  it('derives the mailto allowlist from the single contact constant', () => {
+    expect(typeof APPROVED_CONTACT_EMAIL).toBe('string');
+    expect(APPROVED_CONTACT_EMAIL.includes('?')).toBe(false);
   });
 
   it('scans every built page for Etsy links, redirects, and the footer notice', () => {
     expect(existsSync(distDir), 'dist/ is missing; run npm run build').toBe(true);
+    expect(existsSync(join(distDir, '404.html'))).toBe(true);
+    expect(existsSync(join(distDir, 'terms/index.html'))).toBe(true);
+    expect(existsSync(join(distDir, 'privacy/index.html'))).toBe(true);
     const pages = collectHtmlFiles(distDir);
     expect(pages.length).toBeGreaterThan(0);
 

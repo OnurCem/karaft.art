@@ -31,10 +31,13 @@ export const LINK_SHORTENER_HOSTS = [
   'adf.ly',
   'bc.vc',
   'tiny.pl',
+  'short.io',
+  'dub.sh',
 ] as const;
 
 export const REDIRECT_CONFIG_FILENAMES = [
   '_redirects',
+  '_headers',
   'vercel.json',
   'wrangler.toml',
   'wrangler.json',
@@ -44,6 +47,12 @@ export const REDIRECT_CONFIG_FILENAMES = [
   'firebase.json',
   'routes.json',
   '_routes.json',
+  'astro.config.mjs',
+  'astro.config.ts',
+  'astro.config.js',
+  '_worker.js',
+  'worker.js',
+  'worker.ts',
 ] as const;
 
 const SHOP_PATHS = new Set(['', '/']);
@@ -52,9 +61,12 @@ const ETSY_URL_PATTERN =
   /(?:https?:)?\/\/(?:[^\s"'<>\\]*\.)?etsy\.com(?::\d+)?(?:\/[^\s"'<>\\]*)?/gi;
 const ABSOLUTE_URL_PATTERN = /(?:https?:)?\/\/[^\s"'<>\\]+/gi;
 const LOCATION_CHANGE_PATTERN =
-  /(?:\b(?:window|document|self|top|parent)\s*\.\s*)?location(?:\s*\.\s*href)?\s*=|\blocation\s*\.\s*(?:assign|replace)\s*\(|\b(?:window|document|self|top|parent)\s*\.\s*location\s*\.\s*(?:assign|replace)\s*\(/i;
+  /(?:\b(?:window|document|self|top|parent)\s*\.\s*)?location(?:\s*\.\s*href|\s*\[\s*['"]href['"]\s*\])?\s*=|\blocation\s*(?:\.\s*(?:assign|replace)|\[\s*['"](?:assign|replace)['"]\s*\])\s*\(|\b(?:window|document|self|top|parent)\s*\.\s*location\s*(?:\.\s*(?:assign|replace)|\[\s*['"](?:assign|replace)['"]\s*\])\s*\(/i;
+const LOCATION_ALIAS_PATTERN =
+  /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:(?:window|document|self|top|parent)\s*\.\s*)?location\b/gi;
 const WINDOW_OPEN_PATTERN = /\bwindow\s*\.\s*open\s*\(|\bopen\s*\(\s*['"]https?:/i;
 const QR_HINT_PATTERN = /(?:^|[^a-z])qr(?:[-_]?code)?(?:[^a-z]|$)/i;
+const SITE_HOSTS = new Set(['karaft.art', 'www.karaft.art']);
 
 export interface ComplianceIssue {
   rule: string;
@@ -174,8 +186,7 @@ export function isAllowedMailtoHref(href: string): boolean {
     return false;
   }
   const decoded = decodeHtml(href).trim();
-  const address = decoded.slice('mailto:'.length).split('?')[0] ?? '';
-  return decoded.toLowerCase().startsWith('mailto:') && address === APPROVED_CONTACT_EMAIL;
+  return decoded === allowed;
 }
 
 function extractUrls(value: string): string[] {
@@ -194,28 +205,58 @@ function isJsonLdScript(node: HTMLElement): boolean {
   return (node.getAttribute('type') ?? '').toLowerCase() === 'application/ld+json';
 }
 
-function isOfferObject(value: unknown): boolean {
+function jsonLdTypeIncludes(value: unknown, expected: string): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return false;
   }
   const type = (value as { '@type'?: unknown })['@type'];
-  if (type === 'Offer') {
+  if (type === expected) {
     return true;
   }
-  return Array.isArray(type) && type.includes('Offer');
+  return Array.isArray(type) && type.includes(expected);
+}
+
+function isOfferObject(value: unknown): boolean {
+  return jsonLdTypeIncludes(value, 'Offer');
+}
+
+function isOrganizationObject(value: unknown): boolean {
+  return jsonLdTypeIncludes(value, 'Organization');
+}
+
+function isAllowedJsonLdEtsyUrl(
+  parentKind: 'offer' | 'organization' | null,
+  key: string | null,
+  url: string,
+): boolean {
+  if (!isAllowedEtsyHref(url)) {
+    return false;
+  }
+  if (parentKind === 'offer' && key === 'url') {
+    return true;
+  }
+  return parentKind === 'organization' && key === 'sameAs';
 }
 
 function scanJsonLdValue(
   value: unknown,
   page: string | undefined,
   issues: ComplianceIssue[],
-  parentIsOffer: boolean,
+  parentKind: 'offer' | 'organization' | null,
   key: string | null,
 ): void {
   if (typeof value === 'string') {
+    if (parentKind === 'offer' && key === 'url' && !isAllowedEtsyHref(value)) {
+      issues.push(
+        issue(
+          'etsy-href',
+          `JSON-LD offer url must be a plain Share & Save href: ${value}`,
+          page,
+        ),
+      );
+    }
     for (const url of extractEtsyUrls(value)) {
-      const allowedOfferUrl = parentIsOffer && key === 'url' && isAllowedEtsyHref(url);
-      if (!allowedOfferUrl) {
+      if (!isAllowedJsonLdEtsyUrl(parentKind, key, url) || !isAllowedEtsyHref(value)) {
         issues.push(
           issue(
             'etsy-url-outside-anchor',
@@ -223,39 +264,26 @@ function scanJsonLdValue(
             page,
           ),
         );
-      } else if (!isAllowedEtsyHref(value) && value !== url) {
-        issues.push(
-          issue(
-            'etsy-href',
-            `JSON-LD offer url is not a plain Share & Save href: ${value}`,
-            page,
-          ),
-        );
       }
-    }
-    if (parentIsOffer && key === 'url' && looksLikeEtsyUrl(value) && !isAllowedEtsyHref(value)) {
-      issues.push(
-        issue(
-          'etsy-href',
-          `JSON-LD offer url is not a plain Share & Save href: ${value}`,
-          page,
-        ),
-      );
     }
     return;
   }
 
   if (Array.isArray(value)) {
     for (const item of value) {
-      scanJsonLdValue(item, page, issues, parentIsOffer, key);
+      scanJsonLdValue(item, page, issues, parentKind, key);
     }
     return;
   }
 
   if (value && typeof value === 'object') {
-    const offer = isOfferObject(value);
+    const nextKind = isOfferObject(value)
+      ? 'offer'
+      : isOrganizationObject(value)
+        ? 'organization'
+        : null;
     for (const [childKey, childValue] of Object.entries(value)) {
-      scanJsonLdValue(childValue, page, issues, offer, childKey);
+      scanJsonLdValue(childValue, page, issues, nextKind, childKey);
     }
   }
 }
@@ -276,7 +304,7 @@ function scanJsonLdScripts(
       issues.push(issue('json-ld', 'JSON-LD script is not valid JSON', page));
       continue;
     }
-    scanJsonLdValue(parsed, page, issues, false, null);
+    scanJsonLdValue(parsed, page, issues, null, null);
   }
 }
 
@@ -438,18 +466,42 @@ function scanMetaRefresh(
   }
 }
 
+function scriptChangesLocation(source: string): boolean {
+  if (LOCATION_CHANGE_PATTERN.test(source)) {
+    LOCATION_CHANGE_PATTERN.lastIndex = 0;
+    return true;
+  }
+  LOCATION_CHANGE_PATTERN.lastIndex = 0;
+
+  LOCATION_ALIAS_PATTERN.lastIndex = 0;
+  for (const match of source.matchAll(LOCATION_ALIAS_PATTERN)) {
+    const alias = match[1];
+    if (!alias) {
+      continue;
+    }
+    const aliasPattern = new RegExp(
+      `\\b${alias}\\s*(?:\\.\\s*href|\\[\\s*['"]href['"]\\s*\\])\\s*=|\\b${alias}\\s*(?:\\.\\s*(?:assign|replace)|\\[\\s*['"](?:assign|replace)['"]\\s*\\])\\s*\\(|\\b${alias}\\s*=`,
+      'i',
+    );
+    if (aliasPattern.test(source)) {
+      return true;
+    }
+  }
+  LOCATION_ALIAS_PATTERN.lastIndex = 0;
+  return false;
+}
+
 function scanScriptSource(
   source: string,
   page: string | undefined,
   issues: ComplianceIssue[],
   label: string,
 ): void {
-  if (LOCATION_CHANGE_PATTERN.test(source)) {
+  if (scriptChangesLocation(source)) {
     issues.push(
       issue('script-location', `${label} changes location`, page),
     );
   }
-  LOCATION_CHANGE_PATTERN.lastIndex = 0;
 
   if (WINDOW_OPEN_PATTERN.test(source) && /etsy\.com/i.test(source)) {
     issues.push(
@@ -574,6 +626,69 @@ function scanQrCodes(
   }
 }
 
+function isOffsiteDestination(value: string): boolean {
+  const decoded = decodeHtml(value).trim();
+  if (decoded.length === 0 || decoded.startsWith('#') || decoded.startsWith('?')) {
+    return false;
+  }
+  if (decoded.startsWith('/') && !decoded.startsWith('//')) {
+    return false;
+  }
+  if (!/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(decoded)) {
+    return false;
+  }
+  try {
+    const url = new URL(decoded, 'https://karaft.art');
+    return !SITE_HOSTS.has(url.hostname.toLowerCase());
+  } catch {
+    return true;
+  }
+}
+
+function scanDangerousAttributes(
+  root: HTMLElement,
+  page: string | undefined,
+  issues: ComplianceIssue[],
+): void {
+  for (const node of root.querySelectorAll('*')) {
+    const tag = node.tagName.toLowerCase();
+    for (const { name, value } of attributeValues(node)) {
+      const decoded = decodeHtml(value).trim();
+      if (name.startsWith('on')) {
+        issues.push(
+          issue('script-location', `<${tag} ${name}> inline handler is not allowed`, page),
+        );
+      }
+      if (name === 'ping') {
+        issues.push(issue('ping', `<${tag} ping> is not allowed: ${decoded}`, page));
+      }
+      if (/^javascript:/i.test(decoded)) {
+        issues.push(
+          issue(
+            'script-location',
+            `<${tag} ${name}> uses a javascript: URL`,
+            page,
+          ),
+        );
+      }
+      if (
+        (tag === 'form' && name === 'action') ||
+        name === 'formaction'
+      ) {
+        if (isOffsiteDestination(decoded) || looksLikeEtsyUrl(decoded)) {
+          issues.push(
+            issue(
+              'form-action',
+              `<${tag} ${name}> posts off-site: ${decoded}`,
+              page,
+            ),
+          );
+        }
+      }
+    }
+  }
+}
+
 function scanCssText(
   css: string,
   page: string | undefined,
@@ -588,6 +703,57 @@ function scanCssText(
       issues.push(issue('shortener', `shortener in CSS: ${url}`, page));
     }
   }
+}
+
+function cssRuleBodies(css: string, className: string): string[] {
+  const pattern = new RegExp(
+    `\\.${className}(?:\\[data-astro-cid-[^\\]]+\\])?\\s*\\{([^}]*)\\}`,
+    'g',
+  );
+  return [...css.matchAll(pattern)].map((match) => match[1] ?? '');
+}
+
+function declarationValue(rule: string, property: string): string | null {
+  const match = rule.match(new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`, 'i'));
+  return match?.[1]?.trim() ?? null;
+}
+
+function styleHides(style: string): boolean {
+  const normalized = style.toLowerCase();
+  if (/(?:^|;)\s*display\s*:\s*none\b/.test(normalized)) {
+    return true;
+  }
+  if (/(?:^|;)\s*visibility\s*:\s*hidden\b/.test(normalized)) {
+    return true;
+  }
+  const opacity = declarationValue(normalized, 'opacity');
+  if (opacity !== null && Number(opacity) < 1) {
+    return true;
+  }
+  return false;
+}
+
+function nodeIsConcealed(node: HTMLElement): boolean {
+  if (node.hasAttribute('hidden')) {
+    return true;
+  }
+  if ((node.getAttribute('aria-hidden') ?? '').toLowerCase() === 'true') {
+    return true;
+  }
+  return styleHides(node.getAttribute('style') ?? '');
+}
+
+function noticeOrAncestorConcealed(notice: HTMLElement): boolean {
+  let current: HTMLElement | null = notice;
+  while (current) {
+    if (nodeIsConcealed(current)) {
+      return true;
+    }
+    current = current.parentNode instanceof Object && 'tagName' in current.parentNode
+      ? (current.parentNode as HTMLElement)
+      : null;
+  }
+  return false;
 }
 
 function scanFooter(
@@ -621,8 +787,25 @@ function scanFooter(
         ),
       );
     }
-    if (notice.hasAttribute('hidden') || notice.getAttribute('aria-hidden') === 'true') {
-      issues.push(issue('footer-notice', 'footer trademark notice is hidden', page));
+    if (noticeOrAncestorConcealed(notice)) {
+      issues.push(
+        issue(
+          'footer-notice',
+          'footer trademark notice is hidden or overridden',
+          page,
+        ),
+      );
+    }
+    const inlineStyle = notice.getAttribute('style') ?? '';
+    const inlineSize = declarationValue(inlineStyle, 'font-size');
+    if (inlineSize && inlineSize !== '16px') {
+      issues.push(issue('footer-notice', 'notice inline font-size must be 16px', page));
+    }
+    const inlineColor = declarationValue(inlineStyle, 'color');
+    if (inlineColor && inlineColor !== 'var(--color-text)') {
+      issues.push(
+        issue('footer-notice', 'notice inline colour must use --color-text', page),
+      );
     }
   }
 
@@ -637,22 +820,28 @@ function scanFooter(
     );
   }
 
-  const cssText = css.toLowerCase();
-  if (!cssText.includes('--color-text')) {
+  const footerRules = cssRuleBodies(css, 'site-footer');
+  const noticeRules = cssRuleBodies(css, 'site-footer__notice');
+  if (footerRules.length === 0) {
     issues.push(
-      issue('footer-notice', 'notice styles must use --color-text', page),
+      issue('footer-notice', 'missing .site-footer rule for --color-surface', page),
     );
   }
-  if (!cssText.includes('--color-surface')) {
+  if (noticeRules.length === 0) {
     issues.push(
-      issue('footer-notice', 'notice styles must use --color-surface', page),
+      issue('footer-notice', 'missing .site-footer__notice rule', page),
     );
   }
+
+  const footerBackgrounds = footerRules
+    .map(
+      (rule) =>
+        declarationValue(rule, 'background-color') ?? declarationValue(rule, 'background'),
+    )
+    .filter((value): value is string => value !== null);
   if (
-    !/\.site-footer(?:\[data-astro-cid-[^\]]+\])?\{[^}]*background-color:\s*var\(--color-surface\)/.test(
-      css,
-    ) &&
-    !/background-color:\s*var\(--color-surface\)/.test(css)
+    footerBackgrounds.length === 0 ||
+    footerBackgrounds.some((value) => value !== 'var(--color-surface)')
   ) {
     issues.push(
       issue(
@@ -662,23 +851,29 @@ function scanFooter(
       ),
     );
   }
+  if (footerRules.some((rule) => styleHides(rule))) {
+    issues.push(issue('footer-notice', 'footer rule hides content', page));
+  }
+
+  const noticeSizes = noticeRules
+    .map((rule) => declarationValue(rule, 'font-size'))
+    .filter((value): value is string => value !== null);
+  const noticeColors = noticeRules
+    .map((rule) => declarationValue(rule, 'color'))
+    .filter((value): value is string => value !== null);
+  if (noticeSizes.length === 0 || noticeSizes.some((value) => value !== '16px')) {
+    issues.push(issue('footer-notice', 'notice must be 16px', page));
+  }
   if (
-    !/\.site-footer__notice(?:\[data-astro-cid-[^\]]+\])?\{[^}]*color:\s*var\(--color-text\)/.test(
-      css,
-    ) &&
-    !/color:\s*var\(--color-text\)/.test(css)
+    noticeColors.length === 0 ||
+    noticeColors.some((value) => value !== 'var(--color-text)')
   ) {
     issues.push(
       issue('footer-notice', 'notice colour must use --color-text', page),
     );
   }
-  if (
-    !/\.site-footer__notice(?:\[data-astro-cid-[^\]]+\])?\{[^}]*font-size:\s*16px/.test(
-      css,
-    ) &&
-    !/font-size:\s*16px/.test(css)
-  ) {
-    issues.push(issue('footer-notice', 'notice must be 16px', page));
+  if (noticeRules.some((rule) => styleHides(rule))) {
+    issues.push(issue('footer-notice', 'notice rule hides or shrinks the text', page));
   }
 }
 
@@ -710,7 +905,7 @@ function scanRawEtsyUrls(
   }
 }
 
-function collectAllowedOfferUrls(html: string): Set<string> {
+function collectAllowedJsonLdEtsyUrls(html: string): Set<string> {
   const allowed = new Set<string>();
   const root = parse(html);
   for (const script of root.querySelectorAll('script')) {
@@ -719,7 +914,7 @@ function collectAllowedOfferUrls(html: string): Set<string> {
     }
     try {
       const parsed: unknown = JSON.parse(script.innerHTML);
-      collectOfferUrls(parsed, allowed);
+      collectAllowedJsonLdUrls(parsed, allowed);
     } catch {
       // Invalid JSON-LD is reported separately.
     }
@@ -727,10 +922,10 @@ function collectAllowedOfferUrls(html: string): Set<string> {
   return allowed;
 }
 
-function collectOfferUrls(value: unknown, allowed: Set<string>): void {
+function collectAllowedJsonLdUrls(value: unknown, allowed: Set<string>): void {
   if (Array.isArray(value)) {
     for (const item of value) {
-      collectOfferUrls(item, allowed);
+      collectAllowedJsonLdUrls(item, allowed);
     }
     return;
   }
@@ -743,19 +938,37 @@ function collectOfferUrls(value: unknown, allowed: Set<string>): void {
       allowed.add(url);
     }
   }
-  for (const child of Object.values(value)) {
-    collectOfferUrls(child, allowed);
+  if (isOrganizationObject(value)) {
+    const sameAs = (value as { sameAs?: unknown }).sameAs;
+    const urls = Array.isArray(sameAs) ? sameAs : [sameAs];
+    for (const url of urls) {
+      if (typeof url === 'string' && isAllowedEtsyHref(url)) {
+        allowed.add(url);
+      }
+    }
   }
+  for (const child of Object.values(value)) {
+    collectAllowedJsonLdUrls(child, allowed);
+  }
+}
+
+function pageCss(root: HTMLElement, css: string | undefined): string {
+  const inline = root
+    .querySelectorAll('style')
+    .map((style) => style.innerHTML)
+    .join('\n');
+  return `${css ?? ''}\n${inline}`;
 }
 
 export function scanHtmlForEtsyCompliance(input: HtmlScanInput): ComplianceIssue[] {
   const issues: ComplianceIssue[] = [];
   const page = input.page;
   const root = parse(input.html);
-  const css = `${input.css ?? ''}\n${input.html}`;
+  const css = pageCss(root, input.css);
 
   const allowedAnchorHrefs = scanAnchorHrefs(root, page, issues);
   scanNonAnchorEtsyAttributes(root, page, issues);
+  scanDangerousAttributes(root, page, issues);
   scanSrcsetAndStyles(root, page, issues);
   scanJsonLdScripts(root, page, issues);
   scanMetaRefresh(root, page, issues);
@@ -763,13 +976,11 @@ export function scanHtmlForEtsyCompliance(input: HtmlScanInput): ComplianceIssue
   scanShorteners(input.html, page, issues);
   scanQrCodes(root, page, issues);
   scanFooter(root, css, page, issues);
-  if (input.css) {
-    scanCssText(input.css, page, issues);
-  }
+  scanCssText(css, page, issues);
   scanRawEtsyUrls(
     input.html,
     allowedAnchorHrefs,
-    collectAllowedOfferUrls(input.html),
+    collectAllowedJsonLdEtsyUrls(input.html),
     page,
     issues,
   );
@@ -914,9 +1125,48 @@ export function scanRedirectConfig(input: RedirectScanInput): ComplianceIssue[] 
     scanRedirectsFile(contents, filename, issues);
     return issues;
   }
+  if (base === '_headers') {
+    for (const rawLine of contents.split(/\r?\n/)) {
+      const line = rawLine.replace(/#.*$/, '').trim();
+      const location = line.match(/^location\s*:\s*(.+)$/i);
+      if (location?.[1]) {
+        scanRedirectDestination(location[1], filename, issues);
+      } else if (looksLikeEtsyUrl(line) || destinationLooksExternal(line)) {
+        scanRedirectDestination(line, filename, issues);
+      }
+    }
+    return issues;
+  }
+  if (base.startsWith('astro.config.')) {
+    const redirectBlock = contents.match(/redirects\s*:\s*\{([\s\S]*?)\}/);
+    if (redirectBlock?.[1]) {
+      for (const match of redirectBlock[1].matchAll(/:\s*['"]([^'"]+)['"]/g)) {
+        if (match[1]) {
+          scanRedirectDestination(match[1], filename, issues);
+        }
+      }
+    }
+    if (/etsy\.com/i.test(contents) && /redirect/i.test(contents)) {
+      issues.push(issue('hosting-redirect', `${filename} redirects to an Etsy host`));
+    }
+    return issues;
+  }
   if (base.endsWith('.json') || base.endsWith('.jsonc')) {
     const withoutComments = contents.replace(/^\s*\/\/.*$/gm, '');
     scanJsonRedirects(withoutComments, filename, issues);
+    return issues;
+  }
+  if (base.endsWith('.js') || base.endsWith('.ts') || base.endsWith('.mjs')) {
+    for (const match of contents.matchAll(
+      /(?:Response\.redirect|redirect)\s*\(\s*['"]([^'"]+)['"]/gi,
+    )) {
+      if (match[1]) {
+        scanRedirectDestination(match[1], filename, issues);
+      }
+    }
+    if (/etsy\.com/i.test(contents) && /redirect/i.test(contents)) {
+      issues.push(issue('hosting-redirect', `${filename} redirects to an Etsy host`));
+    }
     return issues;
   }
   scanTomlRedirects(contents, filename, issues);

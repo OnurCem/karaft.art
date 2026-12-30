@@ -282,10 +282,20 @@ describe('built pages external-link scan', () => {
         'pieces/speckled-latte-mug/index.html',
       ),
     ).toBe(true);
-    expect(ALLOWED_MAILTO_HREFS).toEqual([]);
-    expect(isAllowedExternalHref('mailto:studio@example.test', 'index.html')).toBe(
-      false,
+    expect(ALLOWED_MAILTO_HREFS).toEqual(
+      APPROVED_CONTACT_EMAIL.trim().length === 0
+        ? []
+        : [`mailto:${APPROVED_CONTACT_EMAIL}`],
     );
+    expect(isAllowedExternalHref('mailto:studio@example.test', 'index.html')).toBe(
+      ALLOWED_MAILTO_HREFS.includes('mailto:studio@example.test'),
+    );
+    expect(
+      isAllowedExternalHref(
+        `mailto:${APPROVED_CONTACT_EMAIL || 'studio@example.test'}?subject=hello`,
+        'index.html',
+      ),
+    ).toBe(false);
     expect(
       isAllowedExternalHref(STYLEGUIDE_DEMO_HREF, '_styleguide/index.html'),
     ).toBe(true);
