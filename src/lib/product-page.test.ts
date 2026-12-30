@@ -48,6 +48,12 @@ describe('product page helpers', () => {
         '---\netsyListingId: "9000000001"\n---\n\nA rounded body settles into the palm.\n\nSecond paragraph.',
       ),
     ).toBe('A rounded body settles into the palm.');
+    expect(productTagline('## Story\n\nA rounded body settles into the palm.')).toBe(
+      'A rounded body settles into the palm.',
+    );
+    expect(productTagline('A **rounded** body with a [soft rim](/pieces/).')).toBe(
+      'A rounded body with a soft rim.',
+    );
   });
 
   it('uses the tagline as the meta description', () => {
@@ -83,10 +89,16 @@ describe('product page helpers', () => {
     expect(isPurchasable('sold-out')).toBe(false);
   });
 
-  it('returns the verified Share & Save URL unchanged', () => {
+  it('returns the verified Share & Save URL without query strings or fragments', () => {
     expect(
       productBuyHref(
         'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+        '9000000001',
+      ),
+    ).toBe('https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug');
+    expect(
+      productBuyHref(
+        'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug?utm_source=seller&ref=track#details',
         '9000000001',
       ),
     ).toBe('https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug');

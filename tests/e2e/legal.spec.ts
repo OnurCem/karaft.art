@@ -65,6 +65,10 @@ for (const viewport of [
         }),
       );
       await expectHitArea(page.locator('.legal-page__related a'));
+
+      const runningTextLink = page.locator('.legal-prose p a[href]').first();
+      await expect(runningTextLink).toBeVisible();
+      await expect(runningTextLink).toHaveCSS('display', 'inline');
     }
   });
 }

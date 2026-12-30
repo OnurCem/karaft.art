@@ -1,4 +1,7 @@
-import { isKaraftShareSaveUrl } from './etsy/share-save';
+import {
+  canonicalizeShareSaveUrl,
+  isKaraftShareSaveUrl,
+} from './etsy/share-save';
 import { COLLECTION_PAGE_META } from './collection';
 import type { PieceAvailability } from './loaders/availability';
 import type { MergedPiecePrice } from './loaders/merge-pieces';
@@ -65,10 +68,23 @@ export function overlayStoryMarkdown(raw: string): string {
  * The overlay body is the piece story. The first paragraph is the short
  * tagline shown above the fold on desktop and mobile.
  */
+function plainTextFromMarkdown(paragraph: string): string {
+  return paragraph
+    .replace(/^#{1,6}\s+/, '')
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[*_]{1,3}([^*_]+)[*_]{1,3}/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function productTagline(story: string): string {
   const firstParagraph = overlayStoryMarkdown(story)
     .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.replace(/\s+/g, ' ').trim())
+    .map((paragraph) => paragraph.trim())
+    .filter((paragraph) => paragraph.length > 0 && !/^#{1,6}\s+/.test(paragraph))
+    .map((paragraph) => plainTextFromMarkdown(paragraph))
     .find((paragraph) => paragraph.length > 0);
 
   return firstParagraph ?? '';
@@ -144,7 +160,7 @@ export function productBuyHref(shareSaveUrl: string, listingId: string): string 
       `Listing ${listingId} field etsyShareSaveUrl: must be an https URL on karaftart.etsy.com without userinfo or a port`,
     );
   }
-  return shareSaveUrl;
+  return canonicalizeShareSaveUrl(shareSaveUrl);
 }
 
 function verifiedCareLine(piece: ProductCareSource): string | null {

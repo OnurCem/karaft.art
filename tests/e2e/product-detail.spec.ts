@@ -1,5 +1,12 @@
 import { mkdirSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+
+async function expectHitArea(locator: Locator): Promise<void> {
+  const box = await locator.boundingBox();
+  expect(box, 'expected a visible hit area').toBeTruthy();
+  expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+}
 
 const screenshotDir =
   process.env.PRODUCT_SCREENSHOT_DIR ?? 'test-results';
@@ -78,12 +85,24 @@ for (const viewport of [
         expect(box.width / box.height).toBeLessThan(1.55);
       }
 
+      const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
+      await expectHitArea(breadcrumb.getByRole('link', { name: 'Home' }));
+      await expectHitArea(breadcrumb.getByRole('link', { name: 'Mugs' }));
+
       if (viewport.width >= 900) {
         await expect(
           page.getByRole('navigation', { name: 'Primary' }).getByRole('link', {
             name: 'Mugs',
           }),
         ).toHaveAttribute('aria-current', 'page');
+        const info = page.locator('.product-page__info');
+        const infoBox = await info.boundingBox();
+        const ctaBox = await buy.boundingBox();
+        expect(infoBox).toBeTruthy();
+        expect(ctaBox).toBeTruthy();
+        if (infoBox && ctaBox) {
+          expect(ctaBox.width).toBeGreaterThan(infoBox.width * 0.95);
+        }
       } else {
         const ctaBox = await buy.boundingBox();
         expect(ctaBox).toBeTruthy();
@@ -114,6 +133,10 @@ for (const viewport of [
       );
       await expect(page.locator('[data-product-subtitle]')).toBeVisible();
       await expect(page.locator('[data-product-tagline]')).toBeVisible();
+
+      const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
+      await expectHitArea(breadcrumb.getByRole('link', { name: 'Home' }));
+      await expectHitArea(breadcrumb.getByRole('link', { name: 'Mugs' }));
 
       const similar = page.locator('[data-product-cta] a');
       await expect(similar).toHaveText('View Similar →');
