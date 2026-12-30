@@ -1,0 +1,206 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import {
+  cardAvailabilityLabel,
+  categoryPagePath,
+  formatPiecePrice,
+  piecePagePath,
+} from '../lib/product-card';
+
+interface Props {
+  piece: CollectionEntry<'pieces'>;
+}
+
+const { piece } = Astro.props;
+const {
+  title,
+  specLine,
+  price,
+  availability,
+  category,
+  images,
+} = piece.data;
+
+const href = piecePagePath(piece.id);
+const primary = images[0];
+const hoverImage = images[1];
+const soldOut = availability === 'sold-out';
+const availabilityText = cardAvailabilityLabel(availability);
+const priceText = price ? formatPiecePrice(price) : null;
+const similarHref = categoryPagePath(category);
+---
+
+<article
+  class:list={['product-card', soldOut ? 'product-card--sold-out' : '']}
+  data-product-card
+  data-piece-slug={piece.id}
+  data-availability={availability}
+  data-card-state={soldOut ? 'sold-out' : 'available'}
+>
+  <a class="product-card__link" href={href}>
+    {
+      primary ? (
+        <div class="product-card__media">
+          <div class="media-frame product-card__frame">
+            <Image
+              class="product-card__image product-card__image--primary"
+              src={primary.src}
+              alt={primary.alt}
+              width={primary.src.width}
+              height={primary.src.height}
+              fit="contain"
+            />
+            {hoverImage ? (
+              <Image
+                class="product-card__image product-card__image--hover"
+                src={hoverImage.src}
+                alt=""
+                width={hoverImage.src.width}
+                height={hoverImage.src.height}
+                fit="contain"
+                loading="lazy"
+                decoding="async"
+                data-hover-image
+              />
+            ) : null}
+          </div>
+        </div>
+      ) : null
+    }
+
+    <h3 class="product-card__title">
+      {title}<span class="product-card__arrow" aria-hidden="true"> →</span>
+    </h3>
+    <p class="product-card__spec">{specLine}</p>
+    <p class="product-card__meta">
+      {priceText ? <span class="product-card__price">{priceText}</span> : null}
+      {
+        soldOut ? (
+          <span class="small-accent product-card__availability">{availabilityText}</span>
+        ) : (
+          <span class="product-card__availability">{availabilityText}</span>
+        )
+      }
+    </p>
+  </a>
+  {
+    soldOut ? (
+      <p class="product-card__similar">
+        <a href={similarHref}>View Similar →</a>
+      </p>
+    ) : null
+  }
+</article>
+
+<style>
+  .product-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .product-card__link {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  /*
+    Wrap the 3:2 frame so it is not a direct flex-column child. A flex item
+    can otherwise size to the image's own ratio instead of --media-aspect.
+  */
+  .product-card__media {
+    display: block;
+    inline-size: 100%;
+  }
+
+  .product-card__frame {
+    position: relative;
+    overflow: hidden;
+    inline-size: 100%;
+  }
+
+  .product-card__frame :global(picture) {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .product-card__image--hover {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .product-card__title {
+    font-family: var(--font-serif);
+    font-size: var(--text-card-title);
+    line-height: var(--leading-card-title);
+    font-weight: 400;
+  }
+
+  .product-card__arrow {
+    opacity: 0;
+  }
+
+  .product-card__spec,
+  .product-card__availability {
+    color: var(--color-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+  }
+
+  .product-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+
+  .product-card__price {
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .product-card__similar {
+    margin: 0;
+  }
+
+  .product-card__similar a {
+    color: var(--color-accent);
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    text-decoration: none;
+  }
+
+  .product-card__similar a:hover {
+    color: var(--color-accent-hover);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .product-card__link:hover .product-card__image--hover {
+      opacity: 1;
+    }
+
+    .product-card__link:hover .product-card__title {
+      color: var(--color-accent);
+    }
+
+    .product-card__link:hover .product-card__arrow {
+      opacity: 1;
+    }
+  }
+</style>
