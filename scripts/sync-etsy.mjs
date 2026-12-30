@@ -6,6 +6,10 @@
  * fetches each ID through the public batch endpoint, downloads media keyed by
  * asset ID, and writes a snapshot only after a complete successful scan.
  *
+ * Absence from findAllActiveListingsByShop never marks a listing sold out,
+ * hidden, or retired. State and quantity come only from the by-ID lookup.
+ * A previously published ID is retired only after a confirmed 404.
+ *
  * Credentials come from the environment or the repo-root `.env` file and are
  * never logged.
  */
@@ -1110,6 +1114,8 @@ export async function runSync(options = {}) {
       ...overlayIds,
     ]);
 
+    // MC-02: shop discovery is incomplete, so overlay and previously published
+    // IDs are always fetched by ID. Missing from discovery is not a state change.
     const requestedIds = [
       ...new Set([
         ...discoveredIds,

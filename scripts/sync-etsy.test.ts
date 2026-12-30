@@ -293,6 +293,33 @@ describe('sync-etsy mocked scan', () => {
     ]);
   });
 
+  it('keeps an overlay listing active when discovery omits it and by-ID lookup returns active quantity 2', async () => {
+    const discovered = makeListing({ listing_id: 9000000101, title: 'Discovered mug' });
+    const omittedActive = makeListing({
+      listing_id: 9000000102,
+      title: 'Overlay listing omitted from shop discovery',
+      state: 'active',
+      quantity: 2,
+    });
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101', '9000000102'] });
+    const { result, calls } = await runMockedSync(repoRoot, {
+      discovered: [discovered],
+      batch: [discovered, omittedActive],
+    });
+
+    const discoveryCall = calls.find((url) => url.includes('/listings/active'));
+    const batchCall = calls.find((url) => url.includes('/listings/batch'));
+    expect(discoveryCall).toBeDefined();
+    expect(batchCall).toContain('9000000102');
+
+    const omitted = result.snapshot.listings.find((listing) => listing.listing_id === '9000000102');
+    expect(omitted).toBeDefined();
+    expect(omitted?.state).toBe('active');
+    expect(omitted?.quantity).toBe(2);
+    expect(result.snapshot.retired_listing_ids).not.toContain('9000000102');
+    expect(result.snapshot.listings.map((listing) => listing.listing_id)).toContain('9000000102');
+  });
+
   it('exits without writing when a batch lookup fails', async () => {
     const listing = makeListing();
     const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
