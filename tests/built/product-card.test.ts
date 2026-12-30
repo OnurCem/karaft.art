@@ -148,7 +148,7 @@ describe('/_sandbox/cards/ product cards', () => {
     ).toBe('umber-coffee-mug');
   });
 
-  it('marks the sold-out fixture Sold Out with small-accent and no Buy link', () => {
+  it('marks the sold-out fixture Sold Out with small-accent, no Buy link, and no View Similar link', () => {
     const { root } = readSandbox();
     const soldOutCard = root.querySelector(
       '[data-sandbox-card="sold-out"] [data-product-card]',
@@ -162,12 +162,14 @@ describe('/_sandbox/cards/ product cards', () => {
       false,
     );
 
-    const buyLinks = (soldOutCard?.querySelectorAll('a') ?? []).filter((link) =>
-      /buy/i.test(link.text),
-    );
+    const cardLinks = soldOutCard?.querySelectorAll('a') ?? [];
+    expect(cardLinks).toHaveLength(1);
+    expect(cardLinks[0]?.getAttribute('href')).toBe('/pieces/olive-dip-mug/');
+
+    const buyLinks = cardLinks.filter((link) => /buy/i.test(link.text));
     expect(buyLinks).toEqual([]);
     expect(soldOutCard?.innerHTML ?? '').not.toMatch(/Buy on Etsy/i);
-    expect(soldOutCard?.text).toContain('View Similar');
+    expect(soldOutCard?.innerHTML ?? '').not.toMatch(/View Similar/i);
   });
 
   it('lazy-loads the available card second image', () => {

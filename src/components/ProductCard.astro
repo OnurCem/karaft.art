@@ -3,7 +3,6 @@ import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import {
   cardAvailabilityLabel,
-  categoryPagePath,
   formatPiecePrice,
   piecePagePath,
 } from '../lib/product-card';
@@ -13,14 +12,7 @@ interface Props {
 }
 
 const { piece } = Astro.props;
-const {
-  title,
-  specLine,
-  price,
-  availability,
-  category,
-  images,
-} = piece.data;
+const { title, specLine, price, availability, images } = piece.data;
 
 const href = piecePagePath(piece.id);
 const primary = images[0];
@@ -28,7 +20,6 @@ const hoverImage = images[1];
 const soldOut = availability === 'sold-out';
 const availabilityText = cardAvailabilityLabel(availability);
 const priceText = price ? formatPiecePrice(price) : null;
-const similarHref = categoryPagePath(category);
 ---
 
 <article
@@ -84,13 +75,6 @@ const similarHref = categoryPagePath(category);
       }
     </p>
   </a>
-  {
-    soldOut ? (
-      <div class="product-card__similar">
-        <a href={similarHref}>View Similar →</a>
-      </div>
-    ) : null
-  }
 </article>
 
 <style>
@@ -173,26 +157,6 @@ const similarHref = categoryPagePath(category);
     line-height: var(--leading-label);
     font-weight: 600;
     color: var(--color-text);
-  }
-
-  .product-card__similar {
-    margin: 0;
-  }
-
-  .product-card__similar a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--hit-area-min);
-    min-inline-size: var(--hit-area-min);
-    color: var(--color-accent);
-    font-family: var(--font-sans);
-    font-size: var(--text-label);
-    line-height: var(--leading-label);
-    text-decoration: none;
-  }
-
-  .product-card__similar a:hover {
-    color: var(--color-accent-hover);
   }
 
   @media (hover: hover) and (pointer: fine) {

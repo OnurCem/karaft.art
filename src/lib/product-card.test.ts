@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   cardAvailabilityLabel,
-  categoryPagePath,
   formatPiecePrice,
   piecePagePath,
 } from './product-card';
@@ -32,10 +31,9 @@ describe('product card helpers', () => {
     ).toBe('$42.50');
   });
 
-  it('builds trailing-slash product and category paths', () => {
+  it('builds a trailing-slash product path', () => {
     expect(piecePagePath('speckled-latte-mug')).toBe(
       '/pieces/speckled-latte-mug/',
     );
-    expect(categoryPagePath('mugs')).toBe('/mugs/');
   });
 });

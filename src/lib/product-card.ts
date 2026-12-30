@@ -30,7 +30,3 @@ export function formatPiecePrice(price: MergedPiecePrice): string {
 export function piecePagePath(slug: string): string {
   return `/pieces/${slug}/`;
 }
-
-export function categoryPagePath(category: string): string {
-  return `/${category}/`;
-}
