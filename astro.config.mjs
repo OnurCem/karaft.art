@@ -1,10 +1,16 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
+import { INTERNAL_PAGE_ROUTES } from './src/lib/internal-pages.ts';
+import { isKaraftProductionBuild } from './src/lib/legal.ts';
 
 /**
  * Astro ignores pages whose path segments start with `_`, so temporary
  * internal pages are injected from `src/internal/`.
+ *
+ * Production builds (`KARAFT_PRODUCTION=true|1` or `PROD=true|1`) skip
+ * injection so those pages are never evaluated or written to `dist/`.
+ * Dev and `npm run build` keep them for design review.
  */
 /** @returns {import('astro').AstroIntegration} */
 function internalPages() {
@@ -12,30 +18,16 @@ function internalPages() {
     name: 'karaft-internal-pages',
     hooks: {
       'astro:config:setup': ({ injectRoute }) => {
-        injectRoute({
-          pattern: '/_styleguide',
-          entrypoint: './src/internal/styleguide.astro',
-        });
-        injectRoute({
-          pattern: '/_pieces',
-          entrypoint: './src/internal/pieces.astro',
-        });
-        injectRoute({
-          pattern: '/_sandbox',
-          entrypoint: './src/internal/sandbox.astro',
-        });
-        injectRoute({
-          pattern: '/_sandbox/cards',
-          entrypoint: './src/internal/sandbox-cards.astro',
-        });
-        injectRoute({
-          pattern: '/_sandbox/gallery',
-          entrypoint: './src/internal/sandbox-gallery.astro',
-        });
-        injectRoute({
-          pattern: '/_sandbox/care-pairs',
-          entrypoint: './src/internal/sandbox-care-pairs.astro',
-        });
+        if (isKaraftProductionBuild()) {
+          return;
+        }
+
+        for (const route of INTERNAL_PAGE_ROUTES) {
+          injectRoute({
+            pattern: route.pattern,
+            entrypoint: route.entrypoint,
+          });
+        }
       },
     },
   };
