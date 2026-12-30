@@ -1,19 +1,21 @@
 ---
-import '../styles/global.css';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import JsonLd from '../components/JsonLd.astro';
+
+const title = 'Karaft Art';
+const description = 'Handmade stoneware from Izmir, Turkey.';
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" href="/favicon.ico" />
-    <meta name="viewport" content="width=device-width" />
-    <meta name="generator" content={Astro.generator} />
-    <title>Karaft Art</title>
-  </head>
-  <body>
-    <main>
-      <h1>Karaft Art</h1>
-    </main>
-  </body>
-</html>
+<BaseLayout title={title} description={description}>
+  <JsonLd
+    slot="jsonld"
+    data={{
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'Karaft Art',
+      url: 'https://karaft.art/',
+      description,
+    }}
+  />
+  <h1>Karaft Art</h1>
+</BaseLayout>
