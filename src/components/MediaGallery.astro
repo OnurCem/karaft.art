@@ -1,0 +1,295 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import { buildGalleryItems, videoMimeType } from '../lib/media-gallery';
+import { resolveVideoUrl } from '../lib/media-url';
+
+interface Props {
+  piece: CollectionEntry<'pieces'>;
+  /** Distinguishes radio groups when more than one gallery is on the page. */
+  instanceId?: string;
+}
+
+const { piece, instanceId } = Astro.props;
+const galleryKey = instanceId ?? piece.id;
+const radioName = `media-gallery-${galleryKey}`;
+const activeVideo = piece.data.video;
+const video = activeVideo
+  ? {
+      videoId: activeVideo.videoId,
+      width: activeVideo.width,
+      height: activeVideo.height,
+      src: resolveVideoUrl(activeVideo.localPath),
+      poster: activeVideo.posterSrc,
+    }
+  : null;
+const items = buildGalleryItems({
+  title: piece.data.title,
+  images: piece.data.images,
+  video,
+});
+const showThumbs = items.length > 1;
+const videoMime = activeVideo ? videoMimeType(activeVideo.localPath) : 'video/mp4';
+---
+
+{
+  items.length > 0 ? (
+    <div
+      class="media-gallery"
+      data-media-gallery
+      data-piece-slug={piece.id}
+      data-gallery-id={galleryKey}
+      data-has-video={video ? 'true' : 'false'}
+    >
+      <fieldset class="media-gallery__fieldset">
+        <legend class="visually-hidden">Media for {piece.data.title}</legend>
+
+        <div class="media-gallery__stage">
+          {items.map((item) => (
+            <div
+              class="media-frame media-gallery__panel"
+              data-gallery-panel={String(item.index)}
+              data-gallery-kind={item.kind}
+            >
+              {item.kind === 'image' ? (
+                <Image
+                  src={item.src}
+                  alt={item.alt}
+                  width={item.width}
+                  height={item.height}
+                  fit="contain"
+                  loading={item.index === 0 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+              ) : (
+                <>
+                  <video
+                    controls
+                    preload="none"
+                    playsinline
+                    width={item.width}
+                    height={item.height}
+                    poster={item.poster?.src}
+                    aria-label={item.description}
+                  >
+                    <source src={item.src} type={videoMime} />
+                  </video>
+                  <p class="visually-hidden">{item.description}</p>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {showThumbs ? (
+          <div class="media-gallery__thumbs">
+            {items.map((item) => {
+              const inputId = `${radioName}-${item.index}`;
+              return (
+                <div class="media-gallery__thumb">
+                  <input
+                    class="media-gallery__input"
+                    type="radio"
+                    name={radioName}
+                    id={inputId}
+                    value={String(item.index)}
+                    checked={item.index === 0}
+                    data-gallery-control={String(item.index)}
+                    data-gallery-kind={item.kind}
+                  />
+                  <label class="media-gallery__label" for={inputId}>
+                    <span class="media-frame media-gallery__thumb-frame">
+                      {item.kind === 'image' ? (
+                        <Image
+                          src={item.src}
+                          alt=""
+                          width={item.width}
+                          height={item.height}
+                          fit="contain"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      ) : item.poster ? (
+                        <Image
+                          src={item.poster}
+                          alt=""
+                          width={item.poster.width}
+                          height={item.poster.height}
+                          fit="contain"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      ) : (
+                        <span class="media-gallery__poster-fallback" aria-hidden="true" />
+                      )}
+                      {item.kind === 'video' ? (
+                        <span class="media-gallery__play" aria-hidden="true" />
+                      ) : null}
+                    </span>
+                    <span class="visually-hidden">{item.label}</span>
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+      </fieldset>
+    </div>
+  ) : null
+}
+
+<style>
+  .media-gallery {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .media-gallery__fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+  }
+
+  /*
+    Keep the 3:2 frame off the flex formatting context so a non-3:2 photo
+    cannot stretch the frame to the image's own ratio.
+  */
+  .media-gallery__stage {
+    display: block;
+    inline-size: 100%;
+  }
+
+  .media-gallery__panel {
+    display: none;
+    overflow: hidden;
+    inline-size: 100%;
+  }
+
+  .media-gallery__panel:first-child {
+    display: block;
+  }
+
+  .media-gallery:has([data-gallery-control]:checked) .media-gallery__panel {
+    display: none;
+  }
+
+  .media-gallery:has([data-gallery-control='0']:checked) [data-gallery-panel='0'],
+  .media-gallery:has([data-gallery-control='1']:checked) [data-gallery-panel='1'],
+  .media-gallery:has([data-gallery-control='2']:checked) [data-gallery-panel='2'],
+  .media-gallery:has([data-gallery-control='3']:checked) [data-gallery-panel='3'],
+  .media-gallery:has([data-gallery-control='4']:checked) [data-gallery-panel='4'],
+  .media-gallery:has([data-gallery-control='5']:checked) [data-gallery-panel='5'],
+  .media-gallery:has([data-gallery-control='6']:checked) [data-gallery-panel='6'],
+  .media-gallery:has([data-gallery-control='7']:checked) [data-gallery-panel='7'],
+  .media-gallery:has([data-gallery-control='8']:checked) [data-gallery-panel='8'],
+  .media-gallery:has([data-gallery-control='9']:checked) [data-gallery-panel='9'],
+  .media-gallery:has([data-gallery-control='10']:checked) [data-gallery-panel='10'],
+  .media-gallery:has([data-gallery-control='11']:checked) [data-gallery-panel='11'],
+  .media-gallery:has([data-gallery-control='12']:checked) [data-gallery-panel='12'],
+  .media-gallery:has([data-gallery-control='13']:checked) [data-gallery-panel='13'],
+  .media-gallery:has([data-gallery-control='14']:checked) [data-gallery-panel='14'],
+  .media-gallery:has([data-gallery-control='15']:checked) [data-gallery-panel='15'],
+  .media-gallery:has([data-gallery-control='16']:checked) [data-gallery-panel='16'],
+  .media-gallery:has([data-gallery-control='17']:checked) [data-gallery-panel='17'],
+  .media-gallery:has([data-gallery-control='18']:checked) [data-gallery-panel='18'],
+  .media-gallery:has([data-gallery-control='19']:checked) [data-gallery-panel='19'],
+  .media-gallery:has([data-gallery-control='20']:checked) [data-gallery-panel='20'],
+  .media-gallery:has([data-gallery-control='21']:checked) [data-gallery-panel='21'],
+  .media-gallery:has([data-gallery-control='22']:checked) [data-gallery-panel='22'],
+  .media-gallery:has([data-gallery-control='23']:checked) [data-gallery-panel='23'] {
+    display: block;
+  }
+
+  .media-gallery__thumbs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(44px, 1fr));
+    gap: var(--space-2);
+  }
+
+  .media-gallery__thumb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-inline-size: var(--hit-area-min);
+    min-block-size: var(--hit-area-min);
+  }
+
+  .media-gallery__input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .media-gallery__input:focus-visible {
+    outline: none;
+  }
+
+  .media-gallery__label {
+    display: flex;
+    align-items: center;
+    inline-size: 100%;
+    min-inline-size: var(--hit-area-min);
+    min-block-size: var(--hit-area-min);
+    cursor: pointer;
+  }
+
+  .media-gallery__thumb-frame {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    inline-size: 100%;
+    border: 1px solid transparent;
+  }
+
+  .media-gallery__input:checked + .media-gallery__label .media-gallery__thumb-frame {
+    border-color: var(--color-text);
+  }
+
+  .media-gallery__input:focus-visible + .media-gallery__label {
+    outline: var(--focus-outline-width) solid var(--focus-outline-color);
+    outline-offset: var(--focus-outline-offset);
+    border-radius: var(--radius-focus);
+  }
+
+  .media-gallery__play {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    inline-size: 0;
+    block-size: 0;
+    border-style: solid;
+    border-width: 7px 0 7px 12px;
+    border-color: transparent transparent transparent var(--color-text);
+    transform: translate(-40%, -50%);
+    pointer-events: none;
+  }
+
+  .media-gallery__poster-fallback {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    background: var(--color-surface);
+  }
+
+  .media-gallery :global(picture) {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  @media (max-width: 899px) {
+    .media-gallery__thumb,
+    .media-gallery__label {
+      min-inline-size: 44px;
+      min-block-size: 44px;
+    }
+  }
+</style>
