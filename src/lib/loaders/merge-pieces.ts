@@ -1,6 +1,9 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { resolveShareSaveUrl } from '../etsy/share-save';
+import {
+  resolveShareSaveUrl,
+  shareSaveUrlMatchesListingId,
+} from '../etsy/share-save';
 import type { PieceOverlay } from '../schemas/overlay';
 import type { EtsySnapshot, EtsySnapshotListing } from '../schemas/snapshot';
 import { mapAvailability, type PieceAvailability, type AvailabilityLabel } from './availability';
@@ -191,6 +194,11 @@ function mergePublishedPiece(
   const overlaySpecs = source.overlay.specifications;
   const dimensions = overlaySpecs.dimensions ?? formatSnapshotDimensions(listing);
   const weight = overlaySpecs.weight ?? formatSnapshotWeight(listing);
+  const etsyShareSaveUrl = resolveShareSaveUrl({
+    listingId: listing.listing_id,
+    listingUrl: listing.url,
+    overlayUrl: source.overlay.etsyShareSaveUrl,
+  });
 
   return {
     slug: source.slug,
@@ -228,12 +236,10 @@ function mergePublishedPiece(
         }
       : null,
     etsyUrl: listing.url,
-    etsyShareSaveUrl: resolveShareSaveUrl({
-      listingId: listing.listing_id,
-      listingUrl: listing.url,
-      overlayUrl: source.overlay.etsyShareSaveUrl,
-    }),
-    etsyShareSaveVerified: Boolean(source.overlay.etsyShareSaveUrl),
+    etsyShareSaveUrl,
+    etsyShareSaveVerified:
+      Boolean(source.overlay.etsyShareSaveUrl) &&
+      shareSaveUrlMatchesListingId(etsyShareSaveUrl, listing.listing_id),
     images,
     video: mergeVideo(listing, source.filePath, projectRoot),
   };

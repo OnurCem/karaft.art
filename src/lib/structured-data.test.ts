@@ -69,14 +69,17 @@ describe('product JSON-LD', () => {
     ]);
   });
 
-  it('uses InStock for made-to-order pieces (plan D4)', () => {
+  it('uses MadeToOrder for made-to-order pieces (plan D4)', () => {
     expect(productOfferAvailability('made-to-order')).toBe(
+      SCHEMA_AVAILABILITY.madeToOrder,
+    );
+    expect(productOfferAvailability('available')).toBe(
       SCHEMA_AVAILABILITY.inStock,
     );
     expect(
       productJsonLd(productInput({ availability: 'made-to-order' })).offers
         ?.availability,
-    ).toBe(SCHEMA_AVAILABILITY.inStock);
+    ).toBe(SCHEMA_AVAILABILITY.madeToOrder);
   });
 
   it('emits OutOfStock when a sold-out piece still has a public price', () => {
@@ -134,6 +137,41 @@ describe('product JSON-LD', () => {
       }),
     );
     expect(product.offers?.url).toBe(SHARE_SAVE);
+  });
+
+  it('treats a verified Share & Save URL as unverified when its listing ID does not match the piece', () => {
+    const mismatched =
+      'https://karaftart.etsy.com/listing/9000000002/umber-coffee-mug';
+
+    expect(
+      productOfferUrl({
+        listingId: '9000000001',
+        listingUrl: LISTING_URL,
+        etsyShareSaveUrl: mismatched,
+        etsyShareSaveVerified: true,
+        production: true,
+      }),
+    ).toBeNull();
+
+    const productionProduct = productJsonLd(
+      productInput({
+        etsyShareSaveUrl: mismatched,
+        etsyShareSaveVerified: true,
+        production: true,
+      }),
+    );
+    expect(productionProduct.offers).toBeUndefined();
+    expect(JSON.stringify(productionProduct)).not.toContain(mismatched);
+
+    expect(
+      productOfferUrl({
+        listingId: '9000000001',
+        listingUrl: LISTING_URL,
+        etsyShareSaveUrl: mismatched,
+        etsyShareSaveVerified: true,
+        production: false,
+      }),
+    ).toBe(SHARE_SAVE);
   });
 
   it('strips query strings and fragments from a verified offer URL', () => {

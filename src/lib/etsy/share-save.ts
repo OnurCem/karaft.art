@@ -34,6 +34,30 @@ export function shareSaveUrlFromListingUrl(listingUrl: string): string {
   return canonicalizeShareSaveUrl(listingUrl);
 }
 
+const SHARE_SAVE_LISTING_PATH = /^\/listing\/(\d+)(?:\/|$)/;
+
+/**
+ * Listing ID from a Share & Save path `/listing/<id>/...`.
+ * Returns null when the URL is not a listing link.
+ */
+export function shareSaveListingId(value: string): string | null {
+  try {
+    const canonical = canonicalizeShareSaveUrl(value);
+    const match = SHARE_SAVE_LISTING_PATH.exec(new URL(canonical).pathname);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** True when the Share & Save URL names the same Etsy listing ID. */
+export function shareSaveUrlMatchesListingId(
+  value: string,
+  listingId: string,
+): boolean {
+  return shareSaveListingId(value) === listingId;
+}
+
 export function resolveShareSaveUrl(options: {
   listingId: string;
   listingUrl: string;

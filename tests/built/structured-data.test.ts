@@ -187,10 +187,15 @@ describe('built structured data', () => {
     expect(product?.offers?.priceCurrency).toBe('USD');
   });
 
-  it('uses InStock for the made-to-order fixture', () => {
+  it('uses MadeToOrder for the made-to-order fixture', () => {
     const { root } = readHtml(`pieces/${MADE_TO_ORDER_SLUG}/index.html`);
     const product = jsonLdOfType(root, 'Product')[0];
-    expect(product?.offers?.availability).toBe('https://schema.org/InStock');
+    expect(root.querySelector('[data-product-pill]')?.text.trim()).toBe(
+      '• Made to Order on Etsy',
+    );
+    expect(product?.offers?.availability).toBe(
+      'https://schema.org/MadeToOrder',
+    );
   });
 
   it.each(PUBLISHED_SLUGS)(

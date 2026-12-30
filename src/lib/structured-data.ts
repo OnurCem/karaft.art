@@ -3,6 +3,7 @@ import {
   canonicalizeShareSaveUrl,
   isKaraftShareSaveUrl,
   shareSaveUrlFromListingUrl,
+  shareSaveUrlMatchesListingId,
 } from './etsy/share-save';
 import type { PieceAvailability } from './loaders/availability';
 import type { MergedPiecePrice } from './loaders/merge-pieces';
@@ -95,16 +96,17 @@ const KARAFT_ORGANIZATION: JsonLdOrganization = {
 };
 
 /**
- * Made-to-order pieces use InStock, matching plan decision D4.
- * `https://schema.org/MadeToOrder` is available if that decision is revisited.
+ * Offer availability matches the label on the product page.
+ * Made-to-order uses MadeToOrder so structured data stays accurate (plan D4).
  */
 export function productOfferAvailability(
   availability: PieceAvailability,
 ): string {
   switch (availability) {
     case 'available':
-    case 'made-to-order':
       return SCHEMA_AVAILABILITY.inStock;
+    case 'made-to-order':
+      return SCHEMA_AVAILABILITY.madeToOrder;
     case 'sold-out':
       return SCHEMA_AVAILABILITY.outOfStock;
     default: {
@@ -117,9 +119,9 @@ export function productOfferAvailability(
 /**
  * Offer URL for Product JSON-LD.
  *
- * Production uses only a verified Share & Save link. A derived listing URL
- * is allowed outside production. Query strings and fragments are stripped
- * by the Share & Save helpers.
+ * Production uses only a verified Share & Save link whose listing ID matches
+ * the piece. A derived listing URL is allowed outside production. Query
+ * strings and fragments are stripped by the Share & Save helpers.
  */
 export function productOfferUrl(options: {
   listingId: string;
@@ -128,7 +130,11 @@ export function productOfferUrl(options: {
   etsyShareSaveVerified: boolean;
   production: boolean;
 }): string | null {
-  if (options.etsyShareSaveVerified) {
+  const verifiedForPiece =
+    options.etsyShareSaveVerified &&
+    shareSaveUrlMatchesListingId(options.etsyShareSaveUrl, options.listingId);
+
+  if (verifiedForPiece) {
     if (!isKaraftShareSaveUrl(options.etsyShareSaveUrl)) {
       throw new Error(
         `Listing ${options.listingId} field etsyShareSaveUrl: must be an https URL on karaftart.etsy.com without userinfo or a port`,
