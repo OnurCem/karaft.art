@@ -77,6 +77,9 @@ describe('built style-guide page', () => {
     expect(liveFaq?.innerHTML).toContain(
       'Are the mugs dishwasher and microwave safe?',
     );
+
+    const css = `${collectCss(distDir)}\n${readFileSync(styleguideHtmlPath, 'utf8')}`;
+    expect(css).toMatch(/\.faq__answer[^{]*\{[^}]*padding-block-start:\s*var\(--space-2\)/);
   });
 
   it('keeps Buy on Etsy as a plain external link', () => {

@@ -118,6 +118,8 @@ const classes = ['faq', hasHeading ? 'faq--with-heading' : '', className ?? '']
 
   .faq__answer {
     margin: 0;
+    /* Keep the 2px/4px summary focus ring off the first line of the answer. */
+    padding-block-start: var(--space-2);
     padding-block-end: var(--space-4);
     color: var(--color-muted);
     font-family: var(--font-sans);
