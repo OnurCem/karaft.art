@@ -268,14 +268,14 @@ describe('FAQPage JSON-LD', () => {
 });
 
 describe('Organization JSON-LD', () => {
-  it('names Karaft Art, uses the site URL, omits logo, and lists the shop sameAs', () => {
+  it('names Karaft Art, uses the site URL, and omits logo and Etsy sameAs', () => {
     expect(organizationJsonLd('https://karaft.art')).toEqual({
       '@context': 'https://schema.org',
       '@type': 'Organization',
       name: 'Karaft Art',
       url: 'https://karaft.art/',
-      sameAs: ['https://karaftart.etsy.com'],
     });
     expect(organizationJsonLd('https://karaft.art')).not.toHaveProperty('logo');
+    expect(organizationJsonLd('https://karaft.art')).not.toHaveProperty('sameAs');
   });
 });

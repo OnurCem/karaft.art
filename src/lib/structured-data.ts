@@ -7,7 +7,7 @@ import {
 } from './etsy/share-save';
 import type { PieceAvailability } from './loaders/availability';
 import type { MergedPiecePrice } from './loaders/merge-pieces';
-import { ETSY_SHOP_URL, SITE_NAME } from './site';
+import { SITE_NAME } from './site';
 
 export const SCHEMA_ORG_CONTEXT = 'https://schema.org';
 
@@ -62,7 +62,6 @@ export interface JsonLdOrganizationPage {
   '@type': 'Organization';
   name: string;
   url: string;
-  sameAs: string[];
 }
 
 export interface ProductJsonLdInput {
@@ -233,7 +232,8 @@ export function faqPageJsonLd(
 
 /**
  * Organization JSON-LD for the home page. Logo is omitted until Karaft Art
- * supplies a real logo asset. `sameAs` is the Share & Save shop URL.
+ * supplies a real logo asset. The Etsy shop URL stays in header and footer
+ * anchors; JSON-LD may carry an Etsy URL only as a compliant Offer url.
  */
 export function organizationJsonLd(
   site: URL | string | undefined,
@@ -243,6 +243,5 @@ export function organizationJsonLd(
     '@type': 'Organization',
     name: SITE_NAME,
     url: canonicalUrl('/', site),
-    sameAs: [ETSY_SHOP_URL],
   };
 }

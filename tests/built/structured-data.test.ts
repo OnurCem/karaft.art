@@ -56,7 +56,6 @@ interface JsonLdNode {
     name?: string;
     acceptedAnswer?: { '@type'?: string; text?: string };
   }>;
-  sameAs?: string[];
   logo?: unknown;
 }
 
@@ -281,9 +280,9 @@ describe('built structured data', () => {
       '@type': 'Organization',
       name: 'Karaft Art',
       url: 'https://karaft.art/',
-      sameAs: ['https://karaftart.etsy.com'],
     });
     expect(organizations[0]).not.toHaveProperty('logo');
+    expect(organizations[0]).not.toHaveProperty('sameAs');
   });
 
   it('never names Etsy as brand, seller, or manufacturer in Product JSON-LD', () => {
