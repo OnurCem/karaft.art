@@ -58,6 +58,38 @@ describe('built style-guide page', () => {
     );
   });
 
+  it('renders the FAQ accordion with native details and summary', () => {
+    const root = parse(readFileSync(styleguideHtmlPath, 'utf8'));
+    const accordions = root.querySelectorAll('[data-faq-accordion]');
+    expect(accordions.length).toBeGreaterThan(0);
+
+    const liveFaq = accordions[0];
+    expect(liveFaq?.querySelector('.faq__heading')?.text).toContain('Mug FAQ');
+
+    const headingIds = Array.from(accordions)
+      .map((accordion) => accordion.querySelector('.faq__heading')?.getAttribute('id'))
+      .filter((id): id is string => typeof id === 'string' && id.length > 0);
+    expect(headingIds.length).toBe(accordions.length);
+    expect(new Set(headingIds).size).toBe(headingIds.length);
+    expect(headingIds).not.toContain('faq-heading');
+    expect(root.querySelector('#faq-heading')).toBeNull();
+
+    const items = liveFaq?.querySelectorAll('details.faq__item') ?? [];
+    expect(items.length).toBe(5);
+    for (const item of items) {
+      expect(item.querySelector('summary.faq__summary')).toBeTruthy();
+      expect(item.querySelector('.faq__answer')?.text.length).toBeGreaterThan(0);
+      expect(item.hasAttribute('open')).toBe(false);
+    }
+
+    expect(liveFaq?.innerHTML).toContain(
+      'Are the mugs dishwasher and microwave safe?',
+    );
+
+    const css = `${collectCss(distDir)}\n${readFileSync(styleguideHtmlPath, 'utf8')}`;
+    expect(css).toMatch(/\.faq__answer[^{]*\{[^}]*padding-block-start:\s*var\(--space-2\)/);
+  });
+
   it('keeps Buy on Etsy as a plain external link', () => {
     const root = parse(readFileSync(styleguideHtmlPath, 'utf8'));
     const buyLinks = root

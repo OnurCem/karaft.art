@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import Button from '../components/Button.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
 
 const colorTokens = [
   { name: 'Page · Warm Alabaster', token: '--color-bg', value: '#FAF8F5' },
@@ -16,6 +17,34 @@ const colorTokens = [
 ] as const;
 
 const demoListingHref = 'https://example.com/demo-listing';
+
+const sampleFaqs = [
+  {
+    question: 'Are the mugs dishwasher and microwave safe?',
+    answer:
+      'Check the care notes on the individual Etsy listing. Use the microwave or dishwasher only where the listing confirms suitability, and avoid sudden temperature changes.',
+  },
+  {
+    question: 'How much does a handmade glaze vary?',
+    answer:
+      'Each mug is glazed by hand, so colour, speckle, and pooling can shift from piece to piece. The listing photos show that mug. A pair may sit close in tone without matching exactly, and glaze colour can look warmer or cooler in different rooms.',
+  },
+  {
+    question: 'How do I choose the right capacity?',
+    answer:
+      'Think about what you pour most often. A 300 ml mug is a comfortable starting point for filter coffee or a small tea. Choose around 350 ml if you add milk or want room for foam. Listing capacities describe the vessel, and a comfortable serving is usually a little smaller.',
+  },
+  {
+    question: 'What does "Made to Order" mean?',
+    answer:
+      'Made to Order means the mug is finished for you after purchase, rather than taken from pieces already on the shelf. Check the Etsy listing for the current availability label and any timing shown there. Purchases happen on Etsy.',
+  },
+  {
+    question: 'Where can I find matching pieces?',
+    answer:
+      'Start with a shared clay or glaze colour and let the shapes vary. Saucers sit with the plates collection. Compare dimensions and side views as well as the front photo, then open the matching listing on Etsy when you are ready to purchase.',
+  },
+] as const;
 ---
 
 <html lang="en">
@@ -34,8 +63,8 @@ const demoListingHref = 'https://example.com/demo-listing';
         <p class="small-accent styleguide__kicker">Karaft Art / Design system</p>
         <h1>Style guide</h1>
         <p class="styleguide__lede">
-          Temporary page for PDF p.2 tokens and PDF p.11 button states. Not linked
-          from the site and excluded from search indexing.
+          Temporary page for PDF p.2 tokens, PDF p.11 button and FAQ states. Not
+          linked from the site and excluded from search indexing.
         </p>
       </header>
 
@@ -156,6 +185,29 @@ const demoListingHref = 'https://example.com/demo-listing';
           Small labels on Soft Clay use the darker rust utility so contrast stays
           at WCAG AA. Primary buttons keep Kiln Rust.
         </p>
+      </section>
+
+      <section class="styleguide__section" aria-labelledby="faq-heading-section">
+        <h2 id="faq-heading-section">FAQ accordion</h2>
+        <p class="styleguide__lede">
+          Native details and summary from PDF p.5, p.6, and p.11. Tab to a
+          question and press Enter or Space to open or close it. No JavaScript
+          is required.
+        </p>
+        <FaqAccordion heading="Mug FAQ" items={[...sampleFaqs]} />
+      </section>
+
+      <section class="styleguide__section" aria-labelledby="faq-open-heading">
+        <h2 id="faq-open-heading">FAQ expanded</h2>
+        <p class="styleguide__lede">
+          Open and closed states from PDF p.11. The first sample starts open so
+          the answer and upward chevron can be reviewed.
+        </p>
+        <FaqAccordion
+          heading="Sample questions"
+          items={[sampleFaqs[0], sampleFaqs[1]]}
+          openIndex={0}
+        />
       </section>
 
       <section class="styleguide__section" aria-labelledby="mobile-cta-heading">
