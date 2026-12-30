@@ -22,7 +22,8 @@ npm run test:e2e
 
 - `npm install` installs dependencies.
 - `npm run dev` starts the local development server.
-- `npm run build` builds the production site to `dist/`.
+- `npm run build` builds the site to `dist/`. Draft legal pages are allowed, with a visible pending-approval notice.
+- `npm run build:production` is the launch build. It fails if legal copy is empty, missing a last-updated date, still `approval: pending`, or still contains `[CONTACT EMAIL PENDING]`.
 - `npm run preview` serves the production build locally.
 - `npm run check` runs Astro and TypeScript diagnostics.
 - `npm test` runs unit tests.
