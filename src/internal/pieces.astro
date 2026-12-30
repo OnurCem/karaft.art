@@ -1,26 +1,19 @@
 ---
 import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
-import '../styles/global.css';
+import BaseLayout from '../layouts/BaseLayout.astro';
 
 const pieces = (await getCollection('pieces')).sort((left, right) =>
   left.id.localeCompare(right.id),
 );
 ---
 
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" href="/favicon.ico" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex" />
-    <meta name="generator" content={Astro.generator} />
-    <title>Merged pieces | Karaft Art</title>
-  </head>
-  <body>
-    <main class="pieces-debug">
+<BaseLayout
+  title="Merged pieces | Karaft Art"
+  description="Temporary listing of every published Karaft Art piece after the snapshot and overlay merge."
+  noindex
+>
+    <div class="pieces-debug">
       <header>
         <h1>Merged pieces</h1>
         <p>
@@ -82,12 +75,13 @@ const pieces = (await getCollection('pieces')).sort((left, right) =>
           })
         }
       </ul>
-    </main>
-  </body>
-</html>
+    </div>
+</BaseLayout>
 
 <style>
   .pieces-debug {
+    display: flex;
+    flex-direction: column;
     gap: var(--space-6);
   }
 

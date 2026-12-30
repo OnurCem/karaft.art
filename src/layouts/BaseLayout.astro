@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import Footer from '../components/Footer.astro';
 import { absoluteSiteUrl, canonicalUrl } from '../lib/canonical-url';
 
 interface Props {
@@ -57,7 +58,8 @@ const ogImageUrl = absoluteSiteUrl(ogImage, Astro.site);
     <main>
       <slot />
     </main>
-    {/* Shared footer lands here in T-011. */}
-    <slot name="footer" />
+    <slot name="footer">
+      <Footer />
+    </slot>
   </body>
 </html>

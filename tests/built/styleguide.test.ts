@@ -103,7 +103,13 @@ describe('built style-guide page', () => {
       expect(link.getAttribute('href')).toMatch(/^https:\/\/example\.com\//);
     }
 
-    expect(root.innerHTML).not.toMatch(/etsy\.com/i);
+    const etsyLinks = root
+      .querySelectorAll('a[href*="etsy.com"]')
+      .map((link) => link.getAttribute('href'));
+    expect(etsyLinks.every((href) => href === 'https://karaftart.etsy.com')).toBe(
+      true,
+    );
+    expect(root.innerHTML).not.toMatch(/www\.etsy\.com\/shop/i);
     expect(root.innerHTML).not.toMatch(/#f1641e/i);
   });
 

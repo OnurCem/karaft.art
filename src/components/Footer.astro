@@ -1,0 +1,219 @@
+---
+import {
+  ETSY_SHOP_URL,
+  ETSY_TRADEMARK_NOTICE,
+  INSTAGRAM_URL,
+  SITE_LOCATION_LINE,
+  SITE_NAME,
+  SITE_TAGLINE,
+} from '../lib/site';
+
+const pathname = Astro.url.pathname;
+const isTerms = pathname === '/terms/' || pathname.startsWith('/terms/');
+const isPrivacy = pathname === '/privacy/' || pathname.startsWith('/privacy/');
+---
+
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__columns">
+      <div class="site-footer__brand">
+        <a class="site-footer__logo" href="/" aria-label="Karaft Art home">
+          {SITE_NAME}
+        </a>
+        <p class="site-footer__tagline">{SITE_TAGLINE}</p>
+      </div>
+
+      <nav class="site-footer__column" aria-label="Explore">
+        <p class="site-footer__label small-accent">Explore</p>
+        <ul class="site-footer__list">
+          <li><a href="/mugs/">Mugs</a></li>
+          <li><a href="/cups/">Cups</a></li>
+          <li><a href="/plates/">Plates</a></li>
+          <li><a href="/studio-and-care/">Studio &amp; Care</a></li>
+        </ul>
+      </nav>
+
+      <nav class="site-footer__column" aria-label="Find the studio">
+        <p class="site-footer__label small-accent">Find the studio</p>
+        <ul class="site-footer__list">
+          <li>
+            <a href={INSTAGRAM_URL} target="_blank" rel="noopener">
+              Instagram ↗
+              <span class="visually-hidden"> (opens in new tab)</span>
+            </a>
+          </li>
+          <li>
+            <a href={ETSY_SHOP_URL} target="_blank" rel="noopener">
+              Etsy Shop ↗
+              <span class="visually-hidden"> (opens in new tab)</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+
+    <p class="site-footer__notice" data-etsy-trademark-notice>
+      {ETSY_TRADEMARK_NOTICE}
+    </p>
+
+    <div class="site-footer__bottom">
+      <p class="site-footer__studio">{SITE_LOCATION_LINE}</p>
+      <nav class="site-footer__legal" aria-label="Legal">
+        <a
+          href="/terms/"
+          aria-current={isTerms ? 'page' : undefined}
+        >
+          Terms
+        </a>
+        <a
+          href="/privacy/"
+          aria-current={isPrivacy ? 'page' : undefined}
+        >
+          Privacy
+        </a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    padding-block: var(--space-8);
+    padding-inline: var(--gutter);
+  }
+
+  .site-footer__inner {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .site-footer__columns {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: var(--space-8);
+  }
+
+  .site-footer__brand {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .site-footer__logo {
+    font-family: var(--font-serif);
+    font-size: 1.75rem;
+    line-height: 1.2;
+    color: var(--color-text);
+    text-decoration: none;
+    width: fit-content;
+  }
+
+  .site-footer__tagline,
+  .site-footer__list a,
+  .site-footer__studio,
+  .site-footer__legal a {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 400;
+  }
+
+  .site-footer__tagline {
+    color: var(--color-muted);
+    max-inline-size: 18rem;
+  }
+
+  .site-footer__column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .site-footer__label {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .site-footer__list {
+    display: flex;
+    flex-direction: column;
+    list-style: none;
+  }
+
+  .site-footer__list a {
+    color: var(--color-text);
+    text-decoration: none;
+    width: fit-content;
+  }
+
+  .site-footer__list a:hover {
+    color: var(--color-accent-hover);
+  }
+
+  .site-footer__notice {
+    margin: 0;
+    margin-block-start: var(--space-7);
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--color-border);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 24px;
+    text-align: start;
+    opacity: 1;
+    overflow: visible;
+    white-space: normal;
+  }
+
+  .site-footer__bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-block-start: var(--space-4);
+  }
+
+  .site-footer__studio {
+    color: var(--color-text);
+  }
+
+  .site-footer__legal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-6);
+  }
+
+  .site-footer__legal a {
+    color: var(--color-text);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .site-footer__legal a:hover {
+    color: var(--color-accent-hover);
+  }
+
+  .site-footer__legal a[aria-current='page'] {
+    font-weight: 600;
+  }
+
+  @media (max-width: 899px) {
+    .site-footer__columns {
+      grid-template-columns: 1fr;
+      gap: var(--space-7);
+    }
+
+    .site-footer__bottom {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+</style>

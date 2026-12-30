@@ -1,0 +1,72 @@
+---
+import type { BreadcrumbItem } from '../lib/breadcrumb';
+
+interface Props {
+  items: BreadcrumbItem[];
+}
+
+const { items } = Astro.props;
+---
+
+{
+  items.length > 0 ? (
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <ol class="breadcrumb__list">
+        {items.map((item, index) => {
+          const isLast = index === items.length - 1;
+          const isLink = !isLast && typeof item.href === 'string' && item.href.length > 0;
+
+          return (
+            <li class="breadcrumb__item">
+              {isLink ? (
+                <a href={item.href}>{item.name}</a>
+              ) : (
+                <span aria-current={isLast ? 'page' : undefined}>{item.name}</span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  ) : null
+}
+
+<style>
+  .breadcrumb {
+    color: var(--color-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+  }
+
+  .breadcrumb__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    list-style: none;
+  }
+
+  .breadcrumb__item {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .breadcrumb__item + .breadcrumb__item::before {
+    content: '/';
+    margin-inline: var(--space-2);
+    color: var(--color-muted);
+  }
+
+  .breadcrumb a {
+    color: var(--color-muted);
+    text-decoration: none;
+  }
+
+  .breadcrumb a:hover {
+    color: var(--color-accent-hover);
+  }
+
+  .breadcrumb [aria-current='page'] {
+    color: var(--color-muted);
+  }
+</style>

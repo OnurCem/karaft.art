@@ -1,5 +1,5 @@
 ---
-import '../styles/global.css';
+import BaseLayout from '../layouts/BaseLayout.astro';
 import Button from '../components/Button.astro';
 import FaqAccordion from '../components/FaqAccordion.astro';
 
@@ -47,18 +47,12 @@ const sampleFaqs = [
 ] as const;
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" href="/favicon.ico" />
-    <meta name="viewport" content="width=device-width" />
-    <meta name="robots" content="noindex" />
-    <meta name="generator" content={Astro.generator} />
-    <title>Style guide | Karaft Art</title>
-  </head>
-  <body>
-    <main class="styleguide">
+<BaseLayout
+  title="Style guide | Karaft Art"
+  description="Temporary Karaft Art style guide for design tokens and component states."
+  noindex
+>
+    <div class="styleguide">
       <header class="styleguide__intro">
         <p class="small-accent styleguide__kicker">Karaft Art / Design system</p>
         <h1>Style guide</h1>
@@ -221,12 +215,13 @@ const sampleFaqs = [
           </Button>
         </div>
       </section>
-    </main>
-  </body>
-</html>
+    </div>
+</BaseLayout>
 
 <style>
   .styleguide {
+    display: flex;
+    flex-direction: column;
     gap: var(--space-9);
   }
 
