@@ -18,6 +18,7 @@ npm run check
 npm test
 npm run test:dist
 npm run test:e2e
+npm run new-piece -- <listingId>
 ```
 
 - `npm install` installs dependencies.
@@ -29,6 +30,7 @@ npm run test:e2e
 - `npm test` runs unit tests.
 - `npm run test:dist` runs built-output tests against `dist/` after `npm run build`.
 - `npm run test:e2e` builds the site, then runs Playwright Chromium tests against `astro preview`. Install the browser once with `npx playwright install chromium`.
+- `npm run new-piece -- <listingId>` scaffolds `src/content/pieces/<slug>.md` from the local Etsy snapshot. It never calls the Etsy API, never overwrites an existing overlay, and leaves `careVerified: false`. Set `mature` by hand when needed.
 
 Copy `.env.example` to `.env` when you need Etsy API credentials. Keep real values out of git.
 
