@@ -43,7 +43,18 @@ export default defineConfig({
   integrations: [
     internalPages(),
     sitemap({
-      filter: (page) => !new URL(page).pathname.startsWith('/_'),
+      filter: (page) => {
+        const pathname = new URL(page).pathname;
+        if (pathname.startsWith('/_')) {
+          return false;
+        }
+        // The 404 document is not a public route.
+        return (
+          pathname !== '/404' &&
+          pathname !== '/404/' &&
+          pathname !== '/404.html'
+        );
+      },
     }),
   ],
 });
