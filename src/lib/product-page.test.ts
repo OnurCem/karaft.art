@@ -27,7 +27,7 @@ const verifiedCare = {
 describe('product page helpers', () => {
   it('builds a unique document title and trailing-slash canonical path', () => {
     expect(productDocumentTitle('Speckled Latte Mug')).toBe(
-      'Speckled Latte Mug — Karaft Art',
+      'Speckled Latte Mug · Karaft Art',
     );
     expect(productCanonicalPath('speckled-latte-mug')).toBe(
       '/pieces/speckled-latte-mug/',
@@ -160,11 +160,33 @@ describe('product page helpers', () => {
     ]);
   });
 
-  it('maps each category to its collection path and keeps OG images on the site default', () => {
+  it('maps each category to its collection path and chooses the product OG image', () => {
     expect(categoryPath('mugs')).toBe('/mugs/');
     expect(categoryPath('cups')).toBe('/cups/');
     expect(categoryPath('plates')).toBe('/plates/');
-    expect(productOgImage(true)).toBeUndefined();
-    expect(productOgImage(false)).toBeUndefined();
+
+    const images = [
+      {
+        rank: 2,
+        alt: 'rim',
+        width: 1200,
+        height: 800,
+        src: { width: 1200, height: 800, src: '/rim.png' },
+      },
+      {
+        rank: 1,
+        alt: 'front',
+        width: 1200,
+        height: 800,
+        src: { width: 1200, height: 800, src: '/front.png' },
+      },
+    ];
+
+    expect(productOgImage(true, images)).toEqual({ kind: 'default' });
+    expect(productOgImage(false, [])).toEqual({ kind: 'default' });
+    expect(productOgImage(false, images)).toEqual({
+      kind: 'piece',
+      image: images[1],
+    });
   });
 });

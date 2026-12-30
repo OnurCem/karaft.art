@@ -18,7 +18,7 @@ describe('studio page copy', () => {
   it('uses the Studio & Care route, heading, and design-board lede', () => {
     expect(STUDIO_PAGE_PATH).toBe('/studio-and-care/');
     expect(STUDIO_HEADING).toBe('Studio & care');
-    expect(STUDIO_DOCUMENT_TITLE).toBe('Studio & care — Karaft Art');
+    expect(STUDIO_DOCUMENT_TITLE).toBe('Studio & care · Karaft Art');
     expect(STUDIO_LEDE).toBe(
       'How our stoneware takes shape and how to look after the pieces you bring home.',
     );

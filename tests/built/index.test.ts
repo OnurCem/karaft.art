@@ -69,10 +69,15 @@ describe('built index page', () => {
     const root = parse(html);
 
     expect(root.querySelector('link[rel="icon"][href="/favicon.svg"]')).toBeTruthy();
+    expect(root.querySelector('link[rel="icon"][href="/favicon-32.png"]')).toBeTruthy();
     expect(root.querySelector('link[rel="icon"][href="/favicon.ico"]')).toBeTruthy();
     expect(
       root.querySelector('link[rel="apple-touch-icon"][href="/apple-touch-icon.png"]'),
     ).toBeTruthy();
+    expect(root.querySelector('link[rel="manifest"][href="/site.webmanifest"]')).toBeTruthy();
+    expect(
+      root.querySelector('meta[name="twitter:card"]')?.getAttribute('content'),
+    ).toBe('summary_large_image');
 
     const svg = readFileSync(join(distDir, 'favicon.svg'), 'utf8');
     expect(svg).toContain('#1F1D1A');

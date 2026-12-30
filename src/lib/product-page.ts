@@ -39,7 +39,7 @@ export interface ProductSpecificationsSource extends ProductCareSource {
 }
 
 export function productDocumentTitle(title: string): string {
-  return `${title} — Karaft Art`;
+  return `${title} · Karaft Art`;
 }
 
 export function productCanonicalPath(slug: string): string {
@@ -220,11 +220,37 @@ export function productSpecificationRows(
   return rows;
 }
 
+export interface ProductOgImageSource {
+  rank: number;
+  alt: string;
+  width: number | null;
+  height: number | null;
+  src: {
+    width: number;
+    height: number;
+  };
+}
+
+export type ProductOgImageChoice<T extends ProductOgImageSource> =
+  | { kind: 'default' }
+  | { kind: 'piece'; image: T };
+
 /**
  * Mature pieces keep a normal detail page, but their photos are never used as
- * the Open Graph image (MC-07). Other product pages also use the site default
- * until T-023 adds page-specific social images.
+ * the Open Graph image (MC-07). Other product pages use the first image by rank.
  */
-export function productOgImage(_mature: boolean): undefined {
-  return undefined;
+export function productOgImage<T extends ProductOgImageSource>(
+  mature: boolean,
+  images: readonly T[] = [],
+): ProductOgImageChoice<T> {
+  if (mature || images.length === 0) {
+    return { kind: 'default' };
+  }
+
+  const first = [...images].sort((left, right) => left.rank - right.rank)[0];
+  if (!first) {
+    return { kind: 'default' };
+  }
+
+  return { kind: 'piece', image: first };
 }
