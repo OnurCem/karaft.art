@@ -30,3 +30,5 @@ npm run test:e2e
 - `npm run test:e2e` runs Playwright Chromium tests against `astro preview` after `npm run build`. Install the browser once with `npx playwright install chromium`.
 
 Copy `.env.example` to `.env` when you need Etsy API credentials. Keep real values out of git.
+
+`npm run sync:etsy` fetches the shop catalog through the public Etsy API and writes a build-local snapshot under `data/etsy/` plus media under `data/media/`. Pass `--dry-run` to report without writing. Tests mock every HTTP response and never call the live API.

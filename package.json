@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:dist": "vitest run --config vitest.dist.config.ts",
     "test:e2e": "playwright test",
+    "sync:etsy": "node scripts/sync-etsy.mjs",
     "astro": "astro"
   },
   "dependencies": {

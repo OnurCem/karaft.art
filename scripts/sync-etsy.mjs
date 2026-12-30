@@ -1,0 +1,1256 @@
+#!/usr/bin/env node
+/**
+ * Build-local Etsy catalog sync (ADR 0001, ADR 0003, ADR 0006).
+ *
+ * Discovers active listings, unions overlay and previously published IDs,
+ * fetches each ID through the public batch endpoint, downloads media keyed by
+ * asset ID, and writes a snapshot only after a complete successful scan.
+ *
+ * Absence from findAllActiveListingsByShop never marks a listing sold out,
+ * hidden, or retired. State and quantity come only from the by-ID lookup.
+ * A previously published ID is retired only after a confirmed 404.
+ *
+ * Credentials come from the environment or the repo-root `.env` file and are
+ * never logged.
+ */
+
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parse as parseYaml } from 'yaml';
+import { z } from 'astro/zod';
+
+export const ETSY_API_BASE = 'https://openapi.etsy.com/v3/application';
+export const DEFAULT_SHOP_ID = '38820490';
+export const BATCH_SIZE = 100;
+export const ACTIVE_PAGE_SIZE = 100;
+export const RETRY_CAP = 3;
+export const REQUEST_TIMEOUT_MS = 15_000;
+export const MEDIA_ASPECT = 3 / 2;
+export const RATIO_TOLERANCE = 0.01;
+
+const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
+const DIGIT_ID_PATTERN = /^\d+$/;
+const ISO_CURRENCY_PATTERN = /^[A-Z]{3}$/;
+const PUBLISHED_STATES = new Set(['active', 'sold_out']);
+const NONPUBLIC_STATES = new Set(['inactive', 'draft', 'expired', 'removed']);
+
+/** ISO 4217 alphabetic codes used to reject look-alike currency strings. */
+const ISO_4217_CODES = new Set([
+  'AED', 'AFN', 'ALL', 'AMD', 'ANG', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN',
+  'BAM', 'BBD', 'BDT', 'BGN', 'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BRL',
+  'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF', 'CHF', 'CLP', 'CNY',
+  'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP',
+  'ERN', 'ETB', 'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD',
+  'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR',
+  'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF',
+  'KPW', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL',
+  'LYD', 'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR',
+  'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR',
+  'NZD', 'OMR', 'PAB', 'PEN', 'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR',
+  'RON', 'RSD', 'RUB', 'RWF', 'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD',
+  'SHP', 'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SVC', 'SYP', 'SZL', 'THB',
+  'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX',
+  'USD', 'UYU', 'UZS', 'VES', 'VND', 'VUV', 'WST', 'XAF', 'XCD', 'XOF',
+  'XPF', 'YER', 'ZAR', 'ZMW', 'ZWL',
+]);
+
+export class SyncError extends Error {
+  /**
+   * @param {string} message
+   * @param {{ code?: string, exitCode?: number }} [options]
+   */
+  constructor(message, options = {}) {
+    super(message);
+    this.name = 'SyncError';
+    this.code = options.code ?? 'SYNC_FAILED';
+    this.exitCode = options.exitCode ?? 1;
+  }
+}
+
+/**
+ * Accept only https URLs whose host is etsy.com or a subdomain of etsy.com.
+ * Look-alikes such as etsy.com.evil.example are rejected.
+ *
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isAllowedEtsyUrl(value) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return false;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== 'https:') {
+    return false;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  return host === 'etsy.com' || host.endsWith('.etsy.com');
+}
+
+/**
+ * Media downloads must use https. Host checks stay separate from listing URLs
+ * because Etsy serves images from etsystatic.com.
+ *
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isAllowedMediaUrl(value) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return false;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return false;
+  }
+
+  return parsed.protocol === 'https:';
+}
+
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function toDigitId(value) {
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
+    return String(value);
+  }
+  if (typeof value === 'string' && DIGIT_ID_PATTERN.test(value)) {
+    return value;
+  }
+  throw new SyncError(`Invalid listing or asset ID: ${String(value)}`, {
+    code: 'INVALID_ID',
+  });
+}
+
+const moneySchema = z.strictObject({
+  amount: z.number().int().positive(),
+  divisor: z.number().int().positive(),
+  currency_code: z
+    .string()
+    .regex(ISO_CURRENCY_PATTERN, 'Currency must be an ISO 4217 alphabetic code')
+    .refine((code) => ISO_4217_CODES.has(code), 'Currency must be a valid ISO 4217 code'),
+});
+
+const snapshotImageSchema = z.strictObject({
+  listing_image_id: z.string().regex(DIGIT_ID_PATTERN),
+  rank: z.number().int().positive(),
+  url_fullxfull: z.string().refine(isAllowedMediaUrl, 'Image URL must be https'),
+  full_width: z.number().int().positive().nullable().optional(),
+  full_height: z.number().int().positive().nullable().optional(),
+  alt_text: z.string().nullable().optional(),
+  hex_code: z.string().nullable().optional(),
+  local_path: z.string().min(1).optional(),
+});
+
+const snapshotVideoSchema = z.strictObject({
+  video_id: z.string().regex(DIGIT_ID_PATTERN),
+  video_url: z.string().refine(isAllowedMediaUrl, 'Video URL must be https'),
+  thumbnail_url: z.string().refine(isAllowedMediaUrl, 'Poster URL must be https'),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  video_state: z.enum(['active', 'inactive', 'deleted', 'flagged']),
+  local_path: z.string().min(1).optional(),
+  local_poster_path: z.string().min(1).optional(),
+});
+
+export const syncListingSchema = z
+  .strictObject({
+    listing_id: z.string().regex(DIGIT_ID_PATTERN),
+    shop_id: z.string().regex(DIGIT_ID_PATTERN),
+    title: z.string().min(1),
+    description: z.string(),
+    state: z.enum(['active', 'sold_out']),
+    quantity: z.number().int().nonnegative(),
+    price: moneySchema.nullable().optional(),
+    url: z.string().refine(isAllowedEtsyUrl, 'Listing URL must be https on etsy.com or a subdomain'),
+    images: z.array(snapshotImageSchema),
+    videos: z.array(snapshotVideoSchema).optional(),
+    item_weight: z.number().positive().nullable().optional(),
+    item_weight_unit: z.enum(['oz', 'lb', 'g', 'kg']).nullable().optional(),
+    item_length: z.number().positive().nullable().optional(),
+    item_width: z.number().positive().nullable().optional(),
+    item_height: z.number().positive().nullable().optional(),
+    item_dimensions_unit: z
+      .enum(['in', 'ft', 'mm', 'cm', 'm', 'yd', 'inches'])
+      .nullable()
+      .optional(),
+    taxonomy_id: z.number().int().positive().nullable().optional(),
+    shop_section_id: z.string().regex(DIGIT_ID_PATTERN).nullable().optional(),
+    tags: z.array(z.string()).optional(),
+    readiness_state_id: z.string().regex(DIGIT_ID_PATTERN).nullable().optional(),
+    has_variations: z.boolean().optional(),
+    is_private: z.literal(false),
+  })
+  .superRefine((listing, ctx) => {
+    if (listing.state === 'active' && listing.quantity <= 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['quantity'],
+        message: `Listing ${listing.listing_id} is active with quantity ${listing.quantity}`,
+      });
+    }
+    if (listing.state === 'sold_out' && listing.quantity !== 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['quantity'],
+        message: `Listing ${listing.listing_id} is sold_out with quantity ${listing.quantity}`,
+      });
+    }
+    if (listing.state === 'active' && (listing.price == null)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['price'],
+        message: `Active listing ${listing.listing_id} is missing a public price`,
+      });
+    }
+  });
+
+export const syncSnapshotSchema = z
+  .strictObject({
+    shop_id: z.string().regex(DIGIT_ID_PATTERN),
+    generated_at: z.iso.datetime(),
+    listings: z.array(syncListingSchema),
+    retired_listing_ids: z.array(z.string().regex(DIGIT_ID_PATTERN)).default([]),
+  })
+  .superRefine((snapshot, ctx) => {
+    const seen = new Set();
+    for (const [index, listing] of snapshot.listings.entries()) {
+      if (seen.has(listing.listing_id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['listings', index, 'listing_id'],
+          message: `Duplicate listing ID ${listing.listing_id}`,
+        });
+      }
+      seen.add(listing.listing_id);
+
+      if (listing.shop_id !== snapshot.shop_id) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['listings', index, 'shop_id'],
+          message: `Listing ${listing.listing_id} shop_id ${listing.shop_id} does not match snapshot shop_id ${snapshot.shop_id}`,
+        });
+      }
+    }
+
+    const retiredSeen = new Set();
+    for (const [index, retiredId] of snapshot.retired_listing_ids.entries()) {
+      if (retiredSeen.has(retiredId)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['retired_listing_ids', index],
+          message: `Duplicate retired listing ID ${retiredId}`,
+        });
+      }
+      retiredSeen.add(retiredId);
+
+      if (seen.has(retiredId)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['retired_listing_ids', index],
+          message: `Listing ID ${retiredId} is both listed and retired`,
+        });
+      }
+    }
+  });
+
+/**
+ * @param {unknown} snapshot
+ * @returns {z.infer<typeof syncSnapshotSchema>}
+ */
+export function validateSyncSnapshot(snapshot) {
+  const result = syncSnapshotSchema.safeParse(snapshot);
+  if (!result.success) {
+    const details = result.error.issues
+      .map((issue) => `${issue.path.join('.') || 'snapshot'}: ${issue.message}`)
+      .join('; ');
+    throw new SyncError(`Snapshot validation failed: ${details}`, {
+      code: 'VALIDATION_FAILED',
+    });
+  }
+  return result.data;
+}
+
+/**
+ * Load KEY=VALUE pairs from a `.env` file without overriding existing env vars.
+ *
+ * @param {string} filePath
+ * @param {NodeJS.ProcessEnv} [env]
+ */
+export function loadEnvFile(filePath, env = process.env) {
+  if (!existsSync(filePath)) {
+    return;
+  }
+
+  const raw = readFileSync(filePath, 'utf8');
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed === '' || trimmed.startsWith('#')) {
+      continue;
+    }
+    const separator = trimmed.indexOf('=');
+    if (separator <= 0) {
+      continue;
+    }
+    const key = trimmed.slice(0, separator).trim();
+    let value = trimmed.slice(separator + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (env[key] === undefined) {
+      env[key] = value;
+    }
+  }
+}
+
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @returns {{ keystring: string, sharedSecret: string, shopId: string }}
+ */
+export function readCredentials(env) {
+  const keystring = env.ETSY_API_KEYSTRING?.trim() ?? '';
+  const sharedSecret = env.ETSY_SHARED_SECRET?.trim() ?? '';
+  const shopId = (env.ETSY_SHOP_ID?.trim() || DEFAULT_SHOP_ID);
+
+  if (keystring === '' || sharedSecret === '') {
+    throw new SyncError('Missing ETSY_API_KEYSTRING or ETSY_SHARED_SECRET.', {
+      code: 'AUTH_CONFIG',
+    });
+  }
+  if (!DIGIT_ID_PATTERN.test(shopId)) {
+    throw new SyncError('ETSY_SHOP_ID must be a numeric shop ID.', {
+      code: 'AUTH_CONFIG',
+    });
+  }
+
+  return { keystring, sharedSecret, shopId };
+}
+
+/**
+ * @param {string} repoRoot
+ * @returns {Promise<string[]>}
+ */
+export async function readOverlayListingIds(repoRoot) {
+  const piecesDir = path.join(repoRoot, 'src/content/pieces');
+  let filenames = [];
+  try {
+    filenames = (await readdir(piecesDir)).filter((name) => name.endsWith('.md')).sort();
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      return [];
+    }
+    throw error;
+  }
+
+  /** @type {string[]} */
+  const ids = [];
+  for (const filename of filenames) {
+    const raw = await readFile(path.join(piecesDir, filename), 'utf8');
+    const match = FRONTMATTER_PATTERN.exec(raw);
+    if (!match) {
+      throw new SyncError(`Overlay ${filename} is missing YAML frontmatter.`, {
+        code: 'OVERLAY_INVALID',
+      });
+    }
+    const parsed = parseYaml(match[1] ?? '');
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new SyncError(`Overlay ${filename} frontmatter must be a YAML mapping.`, {
+        code: 'OVERLAY_INVALID',
+      });
+    }
+    const listingId = /** @type {{ etsyListingId?: unknown }} */ (parsed).etsyListingId;
+    ids.push(toDigitId(listingId));
+  }
+  return ids;
+}
+
+/**
+ * @param {string} snapshotPath
+ * @returns {Promise<{ listingIds: string[], retiredIds: string[] }>}
+ */
+export async function readPreviousSnapshotIds(snapshotPath) {
+  try {
+    const raw = await readFile(snapshotPath, 'utf8');
+    const parsed = JSON.parse(raw);
+    const listingIds = Array.isArray(parsed?.listings)
+      ? parsed.listings.map((listing) => toDigitId(listing.listing_id))
+      : [];
+    const retiredIds = Array.isArray(parsed?.retired_listing_ids)
+      ? parsed.retired_listing_ids.map((id) => toDigitId(id))
+      : [];
+    return { listingIds, retiredIds };
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      return { listingIds: [], retiredIds: [] };
+    }
+    throw error;
+  }
+}
+
+/**
+ * @param {unknown} error
+ * @returns {boolean}
+ */
+function isNotFoundError(error) {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT';
+}
+
+/**
+ * @param {number} ms
+ * @returns {Promise<void>}
+ */
+function defaultSleep(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+/**
+ * @param {Headers} headers
+ * @returns {number | null}
+ */
+export function parseRetryAfterMs(headers) {
+  const raw = headers.get('retry-after');
+  if (raw == null || raw.trim() === '') {
+    return null;
+  }
+
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.round(seconds * 1000);
+  }
+
+  const dateMs = Date.parse(raw);
+  if (Number.isFinite(dateMs)) {
+    return Math.max(0, dateMs - Date.now());
+  }
+
+  return null;
+}
+
+/**
+ * @param {object} options
+ * @param {typeof fetch} options.fetchImpl
+ * @param {string} options.url
+ * @param {Record<string, string>} [options.headers]
+ * @param {number} options.timeoutMs
+ * @param {(ms: number) => Promise<void>} options.sleep
+ * @param {number} [options.retryCap]
+ * @param {(message: string) => void} options.log
+ * @returns {Promise<Response>}
+ */
+export async function requestWithRetry(options) {
+  const retryCap = options.retryCap ?? RETRY_CAP;
+  let attempt = 0;
+
+  while (true) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), options.timeoutMs);
+
+    let response;
+    try {
+      response = await options.fetchImpl(options.url, {
+        method: 'GET',
+        headers: options.headers,
+        signal: controller.signal,
+        redirect: 'error',
+      });
+    } catch (error) {
+      clearTimeout(timer);
+      if (isAbortError(error)) {
+        throw new SyncError(`Request timed out: ${safeUrl(options.url)}`, {
+          code: 'TIMEOUT',
+        });
+      }
+      throw new SyncError(`Request failed: ${safeUrl(options.url)}`, {
+        code: 'NETWORK',
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (response.status !== 429) {
+      return response;
+    }
+
+    if (attempt >= retryCap) {
+      throw new SyncError(
+        `Rate limited after ${retryCap} retries: ${safeUrl(options.url)}`,
+        { code: 'RATE_LIMITED' },
+      );
+    }
+
+    const retryAfterMs = parseRetryAfterMs(response.headers);
+    const backoffMs = retryAfterMs ?? 1000 * 2 ** attempt;
+    options.log(`HTTP 429 from Etsy API; waiting ${backoffMs} ms before retry ${attempt + 1}/${retryCap}.`);
+    await options.sleep(backoffMs);
+    attempt += 1;
+  }
+}
+
+/**
+ * @param {unknown} error
+ * @returns {boolean}
+ */
+function isAbortError(error) {
+  return (
+    (typeof error === 'object' &&
+      error !== null &&
+      'name' in error &&
+      (error.name === 'AbortError' || error.name === 'TimeoutError')) ||
+    (error instanceof Error && error.name === 'AbortError')
+  );
+}
+
+/**
+ * Strip query strings from URLs before logging.
+ *
+ * @param {string} url
+ * @returns {string}
+ */
+function safeUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return 'request';
+  }
+}
+
+/**
+ * Build an Etsy API URL and keep commas in list parameters unencoded, matching
+ * the live Phase 1 requests (`listing_ids=1,2` and `includes=Images,Videos`).
+ *
+ * @param {string} apiBase
+ * @param {string} pathname
+ * @param {Record<string, string>} query
+ * @returns {string}
+ */
+export function buildEtsyUrl(apiBase, pathname, query = {}) {
+  const url = new URL(`${apiBase}${pathname}`);
+  const parts = [];
+  for (const [key, value] of Object.entries(query)) {
+    const encoded = encodeURIComponent(value).replaceAll('%2C', ',');
+    parts.push(`${encodeURIComponent(key)}=${encoded}`);
+  }
+  url.search = parts.join('&');
+  return url.toString();
+}
+
+/**
+ * @param {object} client
+ * @param {string} client.apiBase
+ * @param {string} client.apiKeyHeader
+ * @param {typeof fetch} client.fetchImpl
+ * @param {number} client.timeoutMs
+ * @param {(ms: number) => Promise<void>} client.sleep
+ * @param {(message: string) => void} client.log
+ * @param {string} pathname
+ * @param {Record<string, string>} [query]
+ */
+async function etsyGet(client, pathname, query = {}) {
+  const url = buildEtsyUrl(client.apiBase, pathname, query);
+
+  const response = await requestWithRetry({
+    fetchImpl: client.fetchImpl,
+    url,
+    headers: {
+      Accept: 'application/json',
+      'x-api-key': client.apiKeyHeader,
+    },
+    timeoutMs: client.timeoutMs,
+    sleep: client.sleep,
+    log: client.log,
+  });
+
+  return response;
+}
+
+/**
+ * @param {Response} response
+ * @param {string} label
+ */
+async function readJsonResponse(response, label) {
+  if (response.status === 401 || response.status === 403) {
+    throw new SyncError(`Etsy API authentication failed (${response.status}) during ${label}.`, {
+      code: 'AUTH_ERROR',
+    });
+  }
+  if (!response.ok) {
+    throw new SyncError(`Etsy API ${label} failed with HTTP ${response.status}.`, {
+      code: 'HTTP_ERROR',
+    });
+  }
+
+  try {
+    return await response.json();
+  } catch {
+    throw new SyncError(`Etsy API ${label} returned invalid JSON.`, {
+      code: 'INVALID_JSON',
+    });
+  }
+}
+
+/**
+ * @param {object} client
+ * @param {string} shopId
+ * @returns {Promise<string[]>}
+ */
+export async function discoverActiveListingIds(client, shopId) {
+  /** @type {string[]} */
+  const ids = [];
+  let offset = 0;
+  let total = Infinity;
+
+  while (offset < total) {
+    const response = await etsyGet(client, `/shops/${shopId}/listings/active`, {
+      limit: String(ACTIVE_PAGE_SIZE),
+      offset: String(offset),
+    });
+    const payload = await readJsonResponse(response, 'active listing discovery');
+    if (!payload || typeof payload !== 'object' || !Array.isArray(payload.results)) {
+      throw new SyncError('Active listing discovery returned an incomplete page.', {
+        code: 'INCOMPLETE_PAGE',
+      });
+    }
+
+    total = Number(payload.count);
+    if (!Number.isInteger(total) || total < 0) {
+      throw new SyncError('Active listing discovery returned an invalid count.', {
+        code: 'INCOMPLETE_PAGE',
+      });
+    }
+
+    for (const listing of payload.results) {
+      ids.push(toDigitId(listing?.listing_id));
+      if (listing?.shop_id != null && toDigitId(listing.shop_id) !== shopId) {
+        throw new SyncError(
+          `Discovered listing ${toDigitId(listing.listing_id)} belongs to shop ${toDigitId(listing.shop_id)}, expected ${shopId}.`,
+          { code: 'SHOP_MISMATCH' },
+        );
+      }
+    }
+
+    if (payload.results.length === 0) {
+      break;
+    }
+    offset += payload.results.length;
+  }
+
+  return [...new Set(ids)];
+}
+
+/**
+ * @param {object} client
+ * @param {string[]} listingIds
+ * @returns {Promise<Map<string, Record<string, unknown>>>}
+ */
+export async function fetchListingsByIds(client, listingIds) {
+  /** @type {Map<string, Record<string, unknown>>} */
+  const found = new Map();
+
+  for (let index = 0; index < listingIds.length; index += BATCH_SIZE) {
+    const chunk = listingIds.slice(index, index + BATCH_SIZE);
+    if (chunk.length === 0) {
+      continue;
+    }
+
+    const response = await etsyGet(client, '/listings/batch', {
+      listing_ids: chunk.join(','),
+      includes: 'Images,Videos',
+    });
+    const payload = await readJsonResponse(response, 'batch listing lookup');
+    if (!payload || typeof payload !== 'object' || !Array.isArray(payload.results)) {
+      throw new SyncError('Batch listing lookup returned an incomplete page.', {
+        code: 'FAILED_BATCH',
+      });
+    }
+
+    for (const listing of payload.results) {
+      const listingId = toDigitId(listing?.listing_id);
+      if (found.has(listingId)) {
+        throw new SyncError(`Duplicate listing ID ${listingId} in batch results.`, {
+          code: 'VALIDATION_FAILED',
+        });
+      }
+      found.set(listingId, listing);
+    }
+  }
+
+  return found;
+}
+
+/**
+ * @param {object} client
+ * @param {string} listingId
+ * @returns {Promise<{ status: 'found', listing: Record<string, unknown> } | { status: 'not_found' }>}
+ */
+export async function fetchListingById(client, listingId) {
+  const response = await etsyGet(client, `/listings/${listingId}`, {
+    includes: 'Images,Videos',
+  });
+
+  if (response.status === 404) {
+    return { status: 'not_found' };
+  }
+
+  const payload = await readJsonResponse(response, `individual listing lookup ${listingId}`);
+  if (!payload || typeof payload !== 'object' || payload.listing_id == null) {
+    throw new SyncError(`Individual lookup for ${listingId} returned an incomplete listing.`, {
+      code: 'INCOMPLETE_LOOKUP',
+    });
+  }
+
+  return { status: 'found', listing: payload };
+}
+
+/**
+ * Map a raw Etsy listing onto the snapshot listing shape, dropping unused API keys.
+ *
+ * @param {Record<string, unknown>} raw
+ * @param {string} expectedShopId
+ */
+export function mapApiListing(raw, expectedShopId) {
+  const listingId = toDigitId(raw.listing_id);
+  const shopId = toDigitId(raw.shop_id);
+
+  if (shopId !== expectedShopId) {
+    throw new SyncError(
+      `Listing ${listingId} belongs to shop ${shopId}, expected ${expectedShopId}.`,
+      { code: 'SHOP_MISMATCH' },
+    );
+  }
+
+  if (raw.is_private === true) {
+    throw new SyncError(`Listing ${listingId} is private and cannot be published.`, {
+      code: 'VALIDATION_FAILED',
+    });
+  }
+
+  const state = typeof raw.state === 'string' ? raw.state : '';
+  if (NONPUBLIC_STATES.has(state)) {
+    return { kind: 'nonpublic', listingId, state };
+  }
+  if (!PUBLISHED_STATES.has(state)) {
+    throw new SyncError(`Listing ${listingId} has unrecognized state ${state || '(missing)'}.`, {
+      code: 'VALIDATION_FAILED',
+    });
+  }
+
+  const images = Array.isArray(raw.images) ? raw.images.map(mapApiImage) : [];
+  const videos = Array.isArray(raw.videos) ? raw.videos.map(mapApiVideo) : [];
+
+  const mapped = {
+    listing_id: listingId,
+    shop_id: shopId,
+    title: raw.title,
+    description: raw.description ?? '',
+    state,
+    quantity: raw.quantity,
+    price: mapApiPrice(raw.price),
+    url: raw.url,
+    images,
+    videos,
+    item_weight: raw.item_weight ?? null,
+    item_weight_unit: raw.item_weight_unit ?? null,
+    item_length: raw.item_length ?? null,
+    item_width: raw.item_width ?? null,
+    item_height: raw.item_height ?? null,
+    item_dimensions_unit: raw.item_dimensions_unit ?? null,
+    taxonomy_id: raw.taxonomy_id ?? null,
+    shop_section_id: raw.shop_section_id == null ? null : toDigitId(raw.shop_section_id),
+    tags: Array.isArray(raw.tags) ? raw.tags : [],
+    readiness_state_id:
+      raw.readiness_state_id == null ? null : toDigitId(raw.readiness_state_id),
+    has_variations: Boolean(raw.has_variations),
+    is_private: false,
+  };
+
+  const parsed = syncListingSchema.safeParse(mapped);
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `${issue.path.join('.') || 'listing'}: ${issue.message}`)
+      .join('; ');
+    throw new SyncError(`Listing ${listingId} failed validation: ${details}`, {
+      code: 'VALIDATION_FAILED',
+    });
+  }
+
+  return { kind: 'published', listing: parsed.data };
+}
+
+/**
+ * @param {unknown} price
+ */
+function mapApiPrice(price) {
+  if (price == null) {
+    return null;
+  }
+  if (typeof price !== 'object') {
+    return price;
+  }
+  const value = /** @type {{ amount?: unknown, divisor?: unknown, currency_code?: unknown }} */ (
+    price
+  );
+  return {
+    amount: value.amount,
+    divisor: value.divisor,
+    currency_code: value.currency_code,
+  };
+}
+
+/**
+ * @param {Record<string, unknown>} image
+ */
+function mapApiImage(image) {
+  return {
+    listing_image_id: toDigitId(image.listing_image_id),
+    rank: image.rank,
+    url_fullxfull: image.url_fullxfull,
+    full_width: image.full_width ?? null,
+    full_height: image.full_height ?? null,
+    alt_text: image.alt_text ?? null,
+    hex_code: image.hex_code ?? null,
+  };
+}
+
+/**
+ * @param {Record<string, unknown>} video
+ */
+function mapApiVideo(video) {
+  return {
+    video_id: toDigitId(video.video_id),
+    video_url: video.video_url,
+    thumbnail_url: video.thumbnail_url,
+    width: video.width,
+    height: video.height,
+    video_state: video.video_state,
+  };
+}
+
+/**
+ * @param {string} url
+ * @param {string} fallback
+ */
+function extensionFromUrl(url, fallback) {
+  try {
+    const pathname = new URL(url).pathname;
+    const ext = path.extname(pathname).toLowerCase();
+    if (ext && ext.length <= 5) {
+      return ext;
+    }
+  } catch {
+    // Fall through to the default extension.
+  }
+  return fallback;
+}
+
+/**
+ * Download media bytes unchanged so original dimensions and ratios are preserved.
+ *
+ * @param {object} options
+ * @param {typeof fetch} options.fetchImpl
+ * @param {string} options.url
+ * @param {string} options.destination
+ * @param {number} options.timeoutMs
+ * @param {(ms: number) => Promise<void>} options.sleep
+ * @param {(message: string) => void} options.log
+ */
+async function downloadMediaFile(options) {
+  if (!isAllowedMediaUrl(options.url)) {
+    throw new SyncError(`Media URL must be https: ${safeUrl(String(options.url))}`, {
+      code: 'VALIDATION_FAILED',
+    });
+  }
+
+  const response = await requestWithRetry({
+    fetchImpl: options.fetchImpl,
+    url: options.url,
+    timeoutMs: options.timeoutMs,
+    sleep: options.sleep,
+    log: options.log,
+  });
+
+  if (!response.ok) {
+    throw new SyncError(`Media download failed with HTTP ${response.status}.`, {
+      code: 'MEDIA_DOWNLOAD',
+    });
+  }
+
+  const bytes = Buffer.from(await response.arrayBuffer());
+  await mkdir(path.dirname(options.destination), { recursive: true });
+  await writeFile(options.destination, bytes);
+}
+
+/**
+ * @param {z.infer<typeof syncListingSchema>[]} listings
+ * @param {object} options
+ * @param {string} options.mediaRoot
+ * @param {string} options.relativeMediaRoot
+ * @param {typeof fetch} options.fetchImpl
+ * @param {number} options.timeoutMs
+ * @param {(ms: number) => Promise<void>} options.sleep
+ * @param {(message: string) => void} options.log
+ * @param {boolean} options.dryRun
+ */
+async function downloadListingMedia(listings, options) {
+  for (const listing of listings) {
+    for (const image of listing.images) {
+      const ext = extensionFromUrl(image.url_fullxfull, '.jpg');
+      const relativePath = path.posix.join(options.relativeMediaRoot, `${image.listing_image_id}${ext}`);
+      image.local_path = relativePath;
+      if (!options.dryRun) {
+        await downloadMediaFile({
+          fetchImpl: options.fetchImpl,
+          url: image.url_fullxfull,
+          destination: path.join(options.mediaRoot, `${image.listing_image_id}${ext}`),
+          timeoutMs: options.timeoutMs,
+          sleep: options.sleep,
+          log: options.log,
+        });
+      }
+    }
+
+    for (const video of listing.videos ?? []) {
+      if (video.video_state !== 'active') {
+        continue;
+      }
+      const videoExt = extensionFromUrl(video.video_url, '.mp4');
+      const posterExt = extensionFromUrl(video.thumbnail_url, '.jpg');
+      video.local_path = path.posix.join(options.relativeMediaRoot, `${video.video_id}${videoExt}`);
+      video.local_poster_path = path.posix.join(
+        options.relativeMediaRoot,
+        `${video.video_id}-poster${posterExt}`,
+      );
+      if (!options.dryRun) {
+        await downloadMediaFile({
+          fetchImpl: options.fetchImpl,
+          url: video.video_url,
+          destination: path.join(options.mediaRoot, `${video.video_id}${videoExt}`),
+          timeoutMs: options.timeoutMs,
+          sleep: options.sleep,
+          log: options.log,
+        });
+        await downloadMediaFile({
+          fetchImpl: options.fetchImpl,
+          url: video.thumbnail_url,
+          destination: path.join(options.mediaRoot, `${video.video_id}-poster${posterExt}`),
+          timeoutMs: options.timeoutMs,
+          sleep: options.sleep,
+          log: options.log,
+        });
+      }
+    }
+  }
+}
+
+/**
+ * @param {z.infer<typeof syncListingSchema>[]} listings
+ * @param {Set<string>} overlayIds
+ */
+export function buildSyncReport(listings, overlayIds) {
+  const listingIds = new Set(listings.map((listing) => listing.listing_id));
+  const newListingsWithoutOverlays = listings
+    .filter((listing) => !overlayIds.has(listing.listing_id))
+    .map((listing) => listing.listing_id);
+  const listingsMissingAltText = listings
+    .filter((listing) =>
+      listing.images.some((image) => image.alt_text == null || image.alt_text.trim() === ''),
+    )
+    .map((listing) => listing.listing_id);
+  const unexpectedRatios = [];
+
+  for (const listing of listings) {
+    for (const image of listing.images) {
+      if (image.full_width && image.full_height) {
+        const ratio = image.full_width / image.full_height;
+        if (Math.abs(ratio - MEDIA_ASPECT) > RATIO_TOLERANCE) {
+          unexpectedRatios.push({
+            listing_id: listing.listing_id,
+            listing_image_id: image.listing_image_id,
+            width: image.full_width,
+            height: image.full_height,
+          });
+        }
+      }
+    }
+  }
+
+  const overlayIdsMissingFromSnapshot = [...overlayIds].filter((id) => !listingIds.has(id));
+
+  return {
+    newListingsWithoutOverlays,
+    listingsMissingAltText,
+    unexpectedRatios,
+    overlayIdsMissingFromSnapshot,
+  };
+}
+
+/**
+ * @param {ReturnType<typeof buildSyncReport>} report
+ * @param {(message: string) => void} log
+ */
+export function printSyncReport(report, log) {
+  log('New listings without overlays:');
+  if (report.newListingsWithoutOverlays.length === 0) {
+    log('- none');
+  } else {
+    for (const id of report.newListingsWithoutOverlays) {
+      log(`- ${id}`);
+    }
+  }
+
+  log('Listings missing alt text:');
+  if (report.listingsMissingAltText.length === 0) {
+    log('- none');
+  } else {
+    for (const id of report.listingsMissingAltText) {
+      log(`- ${id}`);
+    }
+  }
+
+  if (report.unexpectedRatios.length > 0) {
+    log('Images whose ratio differs from 3:2:');
+    for (const image of report.unexpectedRatios) {
+      log(
+        `- listing ${image.listing_id} image ${image.listing_image_id} (${image.width}x${image.height})`,
+      );
+    }
+  }
+}
+
+/**
+ * @param {string} stagingDir
+ * @param {string} snapshotPath
+ * @param {string} mediaDir
+ * @param {string} stagedMediaDir
+ */
+async function promoteStaging(stagingDir, snapshotPath, mediaDir, stagedMediaDir) {
+  await mkdir(path.dirname(snapshotPath), { recursive: true });
+  const stagedSnapshot = path.join(stagingDir, 'snapshot.json');
+  const snapshotTemp = `${snapshotPath}.tmp`;
+  await rename(stagedSnapshot, snapshotTemp);
+  await rename(snapshotTemp, snapshotPath);
+
+  await rm(mediaDir, { recursive: true, force: true });
+  await mkdir(path.dirname(mediaDir), { recursive: true });
+  await rename(stagedMediaDir, mediaDir);
+}
+
+/**
+ * @typedef {object} RunSyncOptions
+ * @property {string} [repoRoot]
+ * @property {boolean} [dryRun]
+ * @property {NodeJS.ProcessEnv} [env]
+ * @property {typeof fetch} [fetchImpl]
+ * @property {(ms: number) => Promise<void>} [sleep]
+ * @property {() => Date} [now]
+ * @property {(message: string) => void} [log]
+ * @property {(message: string) => void} [error]
+ * @property {number} [timeoutMs]
+ * @property {string} [apiBase]
+ */
+
+/**
+ * Run a complete catalog scan. Writes the snapshot only after every step succeeds.
+ *
+ * @param {RunSyncOptions} [options]
+ */
+export async function runSync(options = {}) {
+  const repoRoot = options.repoRoot ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const dryRun = Boolean(options.dryRun);
+  const env = options.env ?? process.env;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const sleep = options.sleep ?? defaultSleep;
+  const now = options.now ?? (() => new Date());
+  const log = options.log ?? ((message) => console.log(message));
+  const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
+  const apiBase = options.apiBase ?? ETSY_API_BASE;
+  const startedAt = now();
+
+  const credentials = readCredentials(env);
+  const snapshotPath = path.join(repoRoot, 'data/etsy/snapshot.json');
+  const mediaDir = path.join(repoRoot, 'data/media');
+  const stagingDir = path.join(repoRoot, 'data/etsy/.staging');
+  const stagedMediaDir = path.join(stagingDir, 'media');
+
+  const client = {
+    apiBase,
+    apiKeyHeader: `${credentials.keystring}:${credentials.sharedSecret}`,
+    fetchImpl,
+    timeoutMs,
+    sleep,
+    log,
+  };
+
+  if (!dryRun) {
+    await rm(stagingDir, { recursive: true, force: true });
+    await mkdir(stagedMediaDir, { recursive: true });
+  }
+
+  try {
+    const discoveredIds = await discoverActiveListingIds(client, credentials.shopId);
+    const overlayIds = await readOverlayListingIds(repoRoot);
+    const previous = await readPreviousSnapshotIds(snapshotPath);
+    const previouslyPublished = new Set(previous.listingIds);
+    const previouslyKnown = new Set([
+      ...previous.listingIds,
+      ...previous.retiredIds,
+      ...overlayIds,
+    ]);
+
+    // MC-02: shop discovery is incomplete, so overlay and previously published
+    // IDs are always fetched by ID. Missing from discovery is not a state change.
+    const requestedIds = [
+      ...new Set([
+        ...discoveredIds,
+        ...overlayIds,
+        ...previous.listingIds,
+        ...previous.retiredIds,
+      ]),
+    ];
+
+    log(
+      `Fetching ${requestedIds.length} listing IDs (discovered ${discoveredIds.length}, overlays ${overlayIds.length}).`,
+    );
+
+    const batchResults = await fetchListingsByIds(client, requestedIds);
+    /** @type {Map<string, Record<string, unknown>>} */
+    const resolved = new Map(batchResults);
+    /** @type {string[]} */
+    const retiredIds = [];
+
+    for (const listingId of requestedIds) {
+      if (resolved.has(listingId)) {
+        continue;
+      }
+
+      const lookup = await fetchListingById(client, listingId);
+      if (lookup.status === 'not_found') {
+        if (previouslyPublished.has(listingId) || previous.retiredIds.includes(listingId)) {
+          retiredIds.push(listingId);
+          continue;
+        }
+        throw new SyncError(
+          `Listing ${listingId} was not returned by batch lookup and individual lookup returned 404.`,
+          { code: 'UNVERIFIED_ID' },
+        );
+      }
+      resolved.set(listingId, lookup.listing);
+    }
+
+    /** @type {z.infer<typeof syncListingSchema>[]} */
+    const listings = [];
+    for (const listingId of requestedIds) {
+      const raw = resolved.get(listingId);
+      if (!raw) {
+        continue;
+      }
+
+      const mapped = mapApiListing(raw, credentials.shopId);
+      if (mapped.kind === 'nonpublic') {
+        if (previouslyKnown.has(listingId) && previouslyPublished.has(listingId)) {
+          retiredIds.push(listingId);
+          continue;
+        }
+        if (overlayIds.includes(listingId) && !previouslyPublished.has(listingId)) {
+          throw new SyncError(
+            `Overlay listing ${listingId} is in nonpublic state ${mapped.state}.`,
+            { code: 'UNVERIFIED_ID' },
+          );
+        }
+        continue;
+      }
+
+      listings.push(mapped.listing);
+    }
+
+    listings.sort((left, right) => left.listing_id.localeCompare(right.listing_id, 'en'));
+    retiredIds.sort((left, right) => left.localeCompare(right, 'en'));
+
+    await downloadListingMedia(listings, {
+      mediaRoot: stagedMediaDir,
+      relativeMediaRoot: 'data/media',
+      fetchImpl,
+      timeoutMs,
+      sleep,
+      log,
+      dryRun,
+    });
+
+    const snapshot = validateSyncSnapshot({
+      shop_id: credentials.shopId,
+      generated_at: startedAt.toISOString(),
+      listings,
+      retired_listing_ids: [...new Set(retiredIds)],
+    });
+
+    const report = buildSyncReport(snapshot.listings, new Set(overlayIds));
+    printSyncReport(report, log);
+
+    if (dryRun) {
+      log('Dry run complete; no snapshot or media files were written.');
+      return { snapshot, report, wrote: false };
+    }
+
+    await writeFile(
+      path.join(stagingDir, 'snapshot.json'),
+      `${JSON.stringify(snapshot, null, 2)}\n`,
+      'utf8',
+    );
+    await promoteStaging(stagingDir, snapshotPath, mediaDir, stagedMediaDir);
+    await rm(stagingDir, { recursive: true, force: true });
+    log(`Wrote snapshot for ${snapshot.listings.length} listings.`);
+    return { snapshot, report, wrote: true };
+  } catch (error) {
+    if (!dryRun) {
+      await rm(stagingDir, { recursive: true, force: true });
+    }
+    throw error;
+  }
+}
+
+/**
+ * @param {string[]} argv
+ */
+export function parseArgs(argv) {
+  return {
+    dryRun: argv.includes('--dry-run'),
+  };
+}
+
+async function main() {
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  loadEnvFile(path.join(repoRoot, '.env'));
+  const { dryRun } = parseArgs(process.argv.slice(2));
+
+  try {
+    await runSync({ repoRoot, dryRun });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(message);
+    process.exitCode = error instanceof SyncError ? error.exitCode : 1;
+  }
+}
+
+const invokedDirectly =
+  process.argv[1] != null && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+
+if (invokedDirectly) {
+  await main();
+}
