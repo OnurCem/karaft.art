@@ -15,6 +15,8 @@ npm run dev
 npm run build
 npm run preview
 npm run check
+npm test
+npm run test:dist
 ```
 
 - `npm install` installs dependencies.
@@ -22,5 +24,7 @@ npm run check
 - `npm run build` builds the production site to `dist/`.
 - `npm run preview` serves the production build locally.
 - `npm run check` runs Astro and TypeScript diagnostics.
+- `npm test` runs unit tests.
+- `npm run test:dist` runs built-output tests against `dist/` after `npm run build`.
 
 Copy `.env.example` to `.env` when you need Etsy API credentials. Keep real values out of git.

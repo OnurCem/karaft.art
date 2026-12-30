@@ -143,6 +143,29 @@
     min-inline-size: auto;
   }
 
+  /*
+    Small accent text (Sold Out, eyebrows on clay) uses deep rust so the
+    pair stays at or above 4.5:1. Buttons and large accent text keep Kiln Rust.
+  */
+  .small-accent {
+    color: var(--color-accent-hover);
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+  }
+
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    inline-size: 1px !important;
+    block-size: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+
   :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
     outline: var(--focus-outline-width) solid var(--focus-outline-color);
     outline-offset: var(--focus-outline-offset);

@@ -130,4 +130,10 @@ describe('global styles', () => {
   it('is imported by the home page', () => {
     expect(homePage).toContain("import '../styles/global.css'");
   });
+
+  it('defines the darker-rust small-accent utility', () => {
+    expect(globalCss).toMatch(
+      /\.small-accent\s*\{[^}]*color:\s*var\(--color-accent-hover\)/,
+    );
+  });
 });
