@@ -1,7 +1,9 @@
 ---
 import '../styles/global.css';
 import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
 import { absoluteSiteUrl, canonicalUrl } from '../lib/canonical-url';
+import type { NavId } from '../lib/nav';
 
 interface Props {
   title: string;
@@ -12,6 +14,8 @@ interface Props {
   ogImage?: string;
   ogImageAlt?: string;
   noindex?: boolean;
+  /** Current primary nav item. Product pages pass the piece category. */
+  currentNav?: NavId;
 }
 
 const DEFAULT_OG_IMAGE = '/og-default.png';
@@ -25,6 +29,7 @@ const {
   ogImage = DEFAULT_OG_IMAGE,
   ogImageAlt = DEFAULT_OG_IMAGE_ALT,
   noindex = false,
+  currentNav,
 } = Astro.props;
 
 const canonical = canonicalUrl(canonicalPath, Astro.site);
@@ -54,8 +59,11 @@ const ogImageUrl = absoluteSiteUrl(ogImage, Astro.site);
     <slot name="jsonld" />
   </head>
   <body>
-    <slot name="header" />
-    <main>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <slot name="header">
+      <Header current={currentNav} />
+    </slot>
+    <main id="main" tabindex="-1">
       <slot />
     </main>
     <slot name="footer">
