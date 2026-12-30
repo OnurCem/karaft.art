@@ -15,10 +15,10 @@ buyingGuide:
     - title: Finding a set
       body: For cups that feel related, start with a shared clay or glaze colour and let the heights vary. A saucer from the plates collection can sit underneath a cup or a small mug. Compare dimensions and side views as well as the front photo, especially if you want pieces that sit together on a tray.
     - title: Care & availability
-      body: Read the care notes on the individual listing before using the microwave or dishwasher. Avoid sudden temperature changes, and let a hot cup cool before rinsing. If you are choosing a cup as a gift, check the Etsy listing for current availability, dispatch estimates, and shipping to the recipient's address. Purchases happen on Etsy.
+      body: Read the care notes on the individual listing before cleaning the piece. Avoid sudden temperature changes, and let a hot cup cool before rinsing. If you are choosing a cup as a gift, check the Etsy listing for current availability, dispatch estimates, and shipping to the recipient's address. Purchases happen on Etsy.
 faqs:
-  - question: Are the cups dishwasher and microwave safe?
-    answer: Check the care notes on the individual Etsy listing. Use the microwave or dishwasher only where the listing confirms suitability, and avoid sudden temperature changes.
+  - question: How should I care for a cup?
+    answer: Check the care notes on the individual Etsy listing. Follow those notes for that piece, and avoid sudden temperature changes.
   - question: How much does a handmade glaze vary?
     answer: Each cup is glazed by hand, so colour, speckle, and pooling can shift from piece to piece. The listing photos show that cup. A pair may sit close in tone without matching exactly.
   - question: How do I choose between a smaller cup and a larger one?

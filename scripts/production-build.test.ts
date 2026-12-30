@@ -318,4 +318,54 @@ describe('production builds exclude internal pages', () => {
     },
     BUILD_TIMEOUT_MS,
   );
+
+  it(
+    'fails a production build when a piece sets care claims without owner confirmation',
+    async () => {
+      const projectDir = await copyProject();
+      await approveLegalCopy(projectDir);
+      const overlayPath = path.join(
+        projectDir,
+        'src/content/pieces/speckled-latte-mug.md',
+      );
+      const original = await readFile(overlayPath, 'utf8');
+      await writeFile(
+        overlayPath,
+        original
+          .replace('careConfirmedBy: owner\n', '')
+          .replace('careConfirmedAt: "2026-12-30"\n', ''),
+      );
+      const result = runAstroBuild(projectDir, { KARAFT_PRODUCTION: 'true' });
+
+      expect(result.status).not.toBe(0);
+      expect(result.output).toMatch(/speckled-latte-mug/);
+      expect(result.output).toMatch(/careConfirmedBy: owner/);
+    },
+    BUILD_TIMEOUT_MS,
+  );
+
+  it(
+    'allows a non-production build when fixture care claims have no confirmation',
+    async () => {
+      const projectDir = await copyProject();
+      const overlayPath = path.join(
+        projectDir,
+        'src/content/pieces/speckled-latte-mug.md',
+      );
+      const original = await readFile(overlayPath, 'utf8');
+      await writeFile(
+        overlayPath,
+        original
+          .replace('careConfirmedBy: owner\n', '')
+          .replace('careConfirmedAt: "2026-12-30"\n', ''),
+      );
+      const result = runAstroBuild(projectDir, {
+        KARAFT_PRODUCTION: undefined,
+        PROD: undefined,
+      });
+
+      expect(result.status, result.output).toBe(0);
+    },
+    BUILD_TIMEOUT_MS,
+  );
 });

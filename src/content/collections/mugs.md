@@ -15,10 +15,10 @@ buyingGuide:
     - title: Finding a set
       body: For a pair that feels related, start with a shared clay or glaze colour and let the shapes vary. If you are adding to a set, compare dimensions and side views as well as the front photo. Raised rims catch drips on a saucer, and a slightly wider saucer gives you space for a spoon or a small biscuit.
     - title: Care & availability
-      body: Read the care notes on the individual listing before using the microwave or dishwasher. Avoid sudden temperature changes, give pieces room in the dishwasher where approved, and let them cool before rinsing. If you are giving a mug as a gift, check the Etsy listing for current availability, dispatch estimates, and shipping to the recipient's address.
+      body: Read the care notes on the individual listing before cleaning the piece. Avoid sudden temperature changes, and let pieces cool before rinsing. If you are giving a mug as a gift, check the Etsy listing for current availability, dispatch estimates, and shipping to the recipient's address.
 faqs:
-  - question: Are the mugs dishwasher and microwave safe?
-    answer: Check the care notes on the individual Etsy listing. Use the microwave or dishwasher only where the listing confirms suitability, and avoid sudden temperature changes.
+  - question: How should I care for a mug?
+    answer: Check the care notes on the individual Etsy listing. Follow those notes for that piece, and avoid sudden temperature changes.
   - question: How much does a handmade glaze vary?
     answer: Each mug is glazed by hand, so colour, speckle, and pooling can shift from piece to piece. The listing photos show that mug. A pair may sit close in tone without matching exactly, and glaze colour can look warmer or cooler in different rooms.
   - question: How do I choose the right capacity?

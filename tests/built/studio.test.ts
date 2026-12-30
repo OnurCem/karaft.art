@@ -7,13 +7,9 @@ import { ETSY_SHOP_URL, ETSY_TRADEMARK_NOTICE } from '../../src/lib/site';
 import {
   STUDIO_BREADCRUMB,
   STUDIO_CARE_COLUMNS,
-  STUDIO_CARE_HEADING,
-  STUDIO_CARE_LISTING_SENTENCE,
   STUDIO_DOCUMENT_TITLE,
-  STUDIO_FORBIDDEN_CARE_PHRASES,
   STUDIO_HEADING,
   STUDIO_HERO_IMAGE_ALT,
-  STUDIO_LEDE,
   STUDIO_NARRATIVE,
   STUDIO_PAGE_PATH,
 } from '../../src/lib/studio';
@@ -63,7 +59,9 @@ describe('built Studio & Care page', () => {
       .querySelector('meta[name="description"]')
       ?.getAttribute('content')
       ?.trim();
-    expect(description).toBe(STUDIO_LEDE);
+    expect(description).toBe(
+      'How our ceramics take shape and how to look after the pieces you bring home.',
+    );
 
     const canonical = root.querySelector('link[rel="canonical"]');
     expect(canonical?.getAttribute('href')).toBe(
@@ -90,7 +88,7 @@ describe('built Studio & Care page', () => {
     const { root } = readStudio();
 
     expect(root.querySelector('.studio-hero__lede')?.text.trim()).toBe(
-      STUDIO_LEDE,
+      'How our ceramics take shape and how to look after the pieces you bring home.',
     );
     expect(root.querySelector('.studio-hero__lede')?.classNames).toContain(
       'prose',
@@ -110,7 +108,7 @@ describe('built Studio & Care page', () => {
     }
 
     expect(root.querySelector('#studio-care-heading')?.text.trim()).toBe(
-      STUDIO_CARE_HEADING,
+      'Caring for ceramics',
     );
     expect(root.querySelectorAll('[data-studio-care-column]')).toHaveLength(3);
     for (const column of STUDIO_CARE_COLUMNS) {
@@ -216,8 +214,25 @@ describe('built Studio & Care page', () => {
       .join('\n')
       .toLowerCase();
 
-    expect(root.text).toContain(STUDIO_CARE_LISTING_SENTENCE);
-    for (const phrase of STUDIO_FORBIDDEN_CARE_PHRASES) {
+    expect(root.text).toContain(
+      "Check the piece's Etsy page for any care details provided for that piece.",
+    );
+    expect(root.text).toContain(
+      "Check each piece's specifications for the available details about its clay, firing and glaze.",
+    );
+    expect(
+      root.querySelector('.studio-page')?.text.toLowerCase() ?? '',
+    ).not.toContain('stoneware');
+    for (const phrase of [
+      'food contact',
+      'food-safe',
+      'food safe',
+      'foodsafe',
+      'dishwasher',
+      'microwave',
+      'lead-free',
+      'lead free',
+    ]) {
       expect(searchable, phrase).not.toContain(phrase);
     }
   });

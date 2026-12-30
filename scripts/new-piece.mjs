@@ -64,6 +64,8 @@ export const writtenOverlaySchema = z
       })
       .strict(),
     careVerified: z.boolean().default(false),
+    careConfirmedBy: z.literal('owner').optional(),
+    careConfirmedAt: z.string().min(1).optional(),
     pairsWith: z.array(z.string().min(1)).default([]),
     featured: z.boolean().default(false),
     sortOrder: z.number().int().default(0),

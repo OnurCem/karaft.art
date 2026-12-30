@@ -34,6 +34,11 @@ function iconPath(id: CareStripItemId): string {
       data-care-strip
       data-piece-slug={piece.id}
       data-care-verified="true"
+      data-care-confirmed={
+        piece.data.careConfirmedBy === 'owner' && piece.data.careConfirmedAt
+          ? 'true'
+          : 'false'
+      }
       aria-label="Care"
     >
       <ul class="care-strip__list">

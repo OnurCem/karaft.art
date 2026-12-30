@@ -62,6 +62,8 @@ export interface MergedPiece {
   };
   care: PieceOverlay['care'];
   careVerified: boolean;
+  careConfirmedBy?: PieceOverlay['careConfirmedBy'];
+  careConfirmedAt?: PieceOverlay['careConfirmedAt'];
   pairsWith: string[];
   featured: boolean;
   sortOrder: number;
@@ -219,6 +221,12 @@ function mergePublishedPiece(
     },
     care: source.overlay.care,
     careVerified: source.overlay.careVerified,
+    ...(source.overlay.careConfirmedBy
+      ? { careConfirmedBy: source.overlay.careConfirmedBy }
+      : {}),
+    ...(source.overlay.careConfirmedAt
+      ? { careConfirmedAt: source.overlay.careConfirmedAt }
+      : {}),
     pairsWith: source.overlay.pairsWith,
     featured: source.overlay.featured,
     sortOrder: source.overlay.sortOrder,
@@ -329,6 +337,8 @@ export function mergedPieceData(piece: MergedPiece): Record<string, unknown> {
     specifications: piece.specifications,
     care: piece.care,
     careVerified: piece.careVerified,
+    ...(piece.careConfirmedBy ? { careConfirmedBy: piece.careConfirmedBy } : {}),
+    ...(piece.careConfirmedAt ? { careConfirmedAt: piece.careConfirmedAt } : {}),
     pairsWith: piece.pairsWith,
     featured: piece.featured,
     sortOrder: piece.sortOrder,

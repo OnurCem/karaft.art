@@ -12,6 +12,8 @@ care:
   microwaveSafe: true
   dishwasherSafe: true
 careVerified: false
+careConfirmedBy: owner
+careConfirmedAt: "2026-12-30"
 pairsWith:
   - salt-tea-cup
   - oat-stoneware-saucer

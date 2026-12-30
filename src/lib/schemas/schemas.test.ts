@@ -151,6 +151,33 @@ describe('piece overlay schema', () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it('accepts owner care confirmation with an ISO date', () => {
+    const result = pieceOverlaySchema.safeParse({
+      ...validOverlay,
+      careVerified: true,
+      careConfirmedBy: 'owner',
+      careConfirmedAt: '2026-12-30',
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects care confirmation that is missing the ISO date', () => {
+    const result = pieceOverlaySchema.safeParse({
+      ...validOverlay,
+      careConfirmedBy: 'owner',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a non-ISO care confirmation date', () => {
+    const result = pieceOverlaySchema.safeParse({
+      ...validOverlay,
+      careConfirmedBy: 'owner',
+      careConfirmedAt: '30 December 2026',
+    });
+    expect(result.success).toBe(false);
+  });
 });
 
 describe('Etsy snapshot schema', () => {
