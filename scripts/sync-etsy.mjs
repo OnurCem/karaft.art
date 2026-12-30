@@ -17,7 +17,8 @@
  * never logged.
  */
 
-import { copyFile, mkdir, open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { copyFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -41,6 +42,7 @@ export const KARAFT_ETSY_HOST = 'karaftart.etsy.com';
 export const SWAP_JOURNAL_NAME = 'swap-journal.json';
 /** Fixed per-run cap covering API calls, retries, media requests and redirects. */
 export const DEFAULT_REQUEST_BUDGET = 500;
+export const MAX_REQUEST_BUDGET = 1000;
 
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
 const DIGIT_ID_PATTERN = /^\d+$/;
@@ -220,6 +222,8 @@ const snapshotImageSchema = z.strictObject({
   hex_code: z.string().nullable().optional(),
   local_path: z.string().min(1).optional(),
   etag: z.string().min(1).optional(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  byte_size: z.number().int().nonnegative().optional(),
 });
 
 const snapshotVideoSchema = z.strictObject({
@@ -233,6 +237,10 @@ const snapshotVideoSchema = z.strictObject({
   local_poster_path: z.string().min(1).optional(),
   etag: z.string().min(1).optional(),
   poster_etag: z.string().min(1).optional(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  byte_size: z.number().int().nonnegative().optional(),
+  poster_sha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  poster_byte_size: z.number().int().nonnegative().optional(),
 });
 
 export const syncListingSchema = z
@@ -561,6 +569,38 @@ export function computeRetryDelayMs(retryAfterMs, attempt) {
  * @param {typeof fetch} fetchImpl
  * @returns {typeof fetch}
  */
+/**
+ * Empty budget values use the default of 500. Values outside 1..1000 are rejected.
+ *
+ * @param {number | undefined} optionValue
+ * @param {string | undefined} envValue
+ * @returns {number}
+ */
+export function resolveRequestBudget(optionValue, envValue) {
+  if (optionValue != null) {
+    if (!Number.isInteger(optionValue) || optionValue < 1 || optionValue > MAX_REQUEST_BUDGET) {
+      throw new SyncError(
+        `Request budget must be an integer from 1 to ${MAX_REQUEST_BUDGET}.`,
+        { code: 'REQUEST_BUDGET' },
+      );
+    }
+    return optionValue;
+  }
+
+  const raw = envValue?.trim() ?? '';
+  if (raw === '') {
+    return DEFAULT_REQUEST_BUDGET;
+  }
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_REQUEST_BUDGET) {
+    throw new SyncError(
+      `ETSY_SYNC_REQUEST_BUDGET must be an integer from 1 to ${MAX_REQUEST_BUDGET}.`,
+      { code: 'REQUEST_BUDGET' },
+    );
+  }
+  return parsed;
+}
+
 export function createBudgetedFetch(budget, fetchImpl) {
   return async (input, init) => {
     if (budget.used >= budget.cap) {
@@ -1087,7 +1127,11 @@ async function downloadMediaFile(options) {
     const bytes = Buffer.from(await response.arrayBuffer());
     await mkdir(path.dirname(options.destination), { recursive: true });
     await writeFile(options.destination, bytes);
-    return response.headers.get('etag');
+    return {
+      etag: response.headers.get('etag'),
+      sha256: hashBytes(bytes),
+      byteSize: bytes.length,
+    };
   }
 
   throw new SyncError('Media download exceeded the redirect limit.', {
@@ -1096,40 +1140,78 @@ async function downloadMediaFile(options) {
 }
 
 /**
- * Reuse a previously downloaded file when the source URL is unchanged and the
- * live file is still present. This avoids another Etsy CDN request.
+ * @param {Buffer} bytes
+ * @returns {string}
+ */
+function hashBytes(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+/**
+ * Reuse a previously downloaded file only when the URL, size and sha256 match
+ * a regular file. Any mismatch falls back to a fresh download.
  *
  * @param {object} options
- * @param {{ url: string, localPath?: string, etag?: string } | undefined} options.previous
+ * @param {{ url: string, localPath?: string, etag?: string, sha256?: string, byteSize?: number } | undefined} options.previous
  * @param {string} options.url
  * @param {string} [options.liveMediaDir]
  * @param {string} options.destination
  * @param {(message: string) => void} options.log
- * @returns {Promise<{ etag?: string } | null>}
+ * @returns {Promise<{ etag?: string, sha256: string, byteSize: number } | null>}
  */
 async function reuseUnchangedMedia(options) {
-  if (!options.previous || options.previous.url !== options.url || !options.liveMediaDir) {
+  if (
+    !options.previous ||
+    options.previous.url !== options.url ||
+    !options.liveMediaDir ||
+    typeof options.previous.sha256 !== 'string' ||
+    typeof options.previous.byteSize !== 'number'
+  ) {
     return null;
   }
   const fileName = options.previous.localPath
     ? path.basename(options.previous.localPath)
     : path.basename(options.destination);
   const source = path.join(options.liveMediaDir, fileName);
-  if (!existsSync(source)) {
+
+  let info;
+  try {
+    info = await stat(source);
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      return null;
+    }
+    throw error;
+  }
+
+  if (!info.isFile()) {
+    options.log(`Cached media ${fileName} is not a regular file; downloading it again.`);
     return null;
   }
+  if (info.size !== options.previous.byteSize) {
+    options.log(`Cached media ${fileName} size does not match the snapshot; downloading it again.`);
+    return null;
+  }
+
+  const bytes = await readFile(source);
+  const sha256 = hashBytes(bytes);
+  if (sha256 !== options.previous.sha256) {
+    options.log(`Cached media ${fileName} hash does not match the snapshot; downloading it again.`);
+    return null;
+  }
+
   await mkdir(path.dirname(options.destination), { recursive: true });
   await copyFile(source, options.destination);
   options.log(`Reused unchanged media ${fileName}.`);
-  return { etag: options.previous.etag };
+  return { etag: options.previous.etag, sha256, byteSize: info.size };
 }
 
 /**
  * @param {string} snapshotPath
- * @returns {Promise<Map<string, { url: string, localPath?: string, etag?: string }>>}
+ * @returns {Promise<Map<string, { url: string, localPath?: string, etag?: string, sha256?: string, byteSize?: number }>>}
  */
 async function readPreviousMediaIndex(snapshotPath) {
-  /** @type {Map<string, { url: string, localPath?: string, etag?: string }>} */
+  /** @type {Map<string, { url: string, localPath?: string, etag?: string, sha256?: string, byteSize?: number }>} */
   const index = new Map();
   if (!existsSync(snapshotPath)) {
     return index;
@@ -1142,6 +1224,8 @@ async function readPreviousMediaIndex(snapshotPath) {
           url: image.url_fullxfull,
           localPath: image.local_path,
           etag: image.etag,
+          sha256: image.sha256,
+          byteSize: image.byte_size,
         });
       }
     }
@@ -1151,6 +1235,8 @@ async function readPreviousMediaIndex(snapshotPath) {
           url: video.video_url,
           localPath: video.local_path,
           etag: video.etag,
+          sha256: video.sha256,
+          byteSize: video.byte_size,
         });
       }
       if (video?.video_id && video?.thumbnail_url) {
@@ -1158,6 +1244,8 @@ async function readPreviousMediaIndex(snapshotPath) {
           url: video.thumbnail_url,
           localPath: video.local_poster_path,
           etag: video.poster_etag,
+          sha256: video.poster_sha256,
+          byteSize: video.poster_byte_size,
         });
       }
     }
@@ -1176,7 +1264,7 @@ async function readPreviousMediaIndex(snapshotPath) {
  * @param {(message: string) => void} options.log
  * @param {boolean} options.dryRun
  * @param {string} [options.liveMediaDir]
- * @param {Map<string, { url: string, localPath?: string, etag?: string }>} [options.previousMedia]
+ * @param {Map<string, { url: string, localPath?: string, etag?: string, sha256?: string, byteSize?: number }>} [options.previousMedia]
  */
 async function downloadListingMedia(listings, options) {
   for (const listing of listings) {
@@ -1196,9 +1284,11 @@ async function downloadListingMedia(listings, options) {
           if (reused.etag) {
             image.etag = reused.etag;
           }
+          image.sha256 = reused.sha256;
+          image.byte_size = reused.byteSize;
           continue;
         }
-        const etag = await downloadMediaFile({
+        const downloaded = await downloadMediaFile({
           fetchImpl: options.fetchImpl,
           url: image.url_fullxfull,
           destination: path.join(options.mediaRoot, `${image.listing_image_id}${ext}`),
@@ -1206,8 +1296,12 @@ async function downloadListingMedia(listings, options) {
           sleep: options.sleep,
           log: options.log,
         });
-        if (etag) {
-          image.etag = etag;
+        if (downloaded?.etag) {
+          image.etag = downloaded.etag;
+        }
+        if (downloaded) {
+          image.sha256 = downloaded.sha256;
+          image.byte_size = downloaded.byteSize;
         }
       }
     }
@@ -1234,6 +1328,10 @@ async function downloadListingMedia(listings, options) {
         if (reusedVideo?.etag) {
           video.etag = reusedVideo.etag;
         }
+        if (reusedVideo) {
+          video.sha256 = reusedVideo.sha256;
+          video.byte_size = reusedVideo.byteSize;
+        }
         const reusedPoster = await reuseUnchangedMedia({
           previous: options.previousMedia?.get(`poster:${video.video_id}`),
           url: video.thumbnail_url,
@@ -1244,8 +1342,12 @@ async function downloadListingMedia(listings, options) {
         if (reusedPoster?.etag) {
           video.poster_etag = reusedPoster.etag;
         }
+        if (reusedPoster) {
+          video.poster_sha256 = reusedPoster.sha256;
+          video.poster_byte_size = reusedPoster.byteSize;
+        }
         if (!reusedVideo) {
-          const videoEtag = await downloadMediaFile({
+          const downloadedVideo = await downloadMediaFile({
             fetchImpl: options.fetchImpl,
             url: video.video_url,
             destination: path.join(options.mediaRoot, `${video.video_id}${videoExt}`),
@@ -1253,12 +1355,16 @@ async function downloadListingMedia(listings, options) {
             sleep: options.sleep,
             log: options.log,
           });
-          if (videoEtag) {
-            video.etag = videoEtag;
+          if (downloadedVideo?.etag) {
+            video.etag = downloadedVideo.etag;
+          }
+          if (downloadedVideo) {
+            video.sha256 = downloadedVideo.sha256;
+            video.byte_size = downloadedVideo.byteSize;
           }
         }
         if (!reusedPoster) {
-          const posterEtag = await downloadMediaFile({
+          const downloadedPoster = await downloadMediaFile({
             fetchImpl: options.fetchImpl,
             url: video.thumbnail_url,
             destination: path.join(options.mediaRoot, `${video.video_id}-poster${posterExt}`),
@@ -1266,8 +1372,12 @@ async function downloadListingMedia(listings, options) {
             sleep: options.sleep,
             log: options.log,
           });
-          if (posterEtag) {
-            video.poster_etag = posterEtag;
+          if (downloadedPoster?.etag) {
+            video.poster_etag = downloadedPoster.etag;
+          }
+          if (downloadedPoster) {
+            video.poster_sha256 = downloadedPoster.sha256;
+            video.poster_byte_size = downloadedPoster.byteSize;
           }
         }
       }
@@ -1493,6 +1603,7 @@ export async function recoverInterruptedSwap(paths) {
  * @param {object} options
  * @param {string} options.repoRoot
  * @param {(message: string) => void} [options.log]
+ * @param {boolean} [options.dryRun]
  */
 export async function recoverCatalog(options) {
   const snapshotPath = path.join(options.repoRoot, 'data/etsy/snapshot.json');
@@ -1519,6 +1630,14 @@ export async function recoverCatalog(options) {
     } else {
       throw error;
     }
+  }
+
+  if (options.dryRun) {
+    log('Dry run: recovery inspection only; no files were changed.');
+    return {
+      snapshotPresent: existsSync(snapshotPath),
+      mediaPresent: existsSync(mediaDir),
+    };
   }
 
   if (journalCorrupt) {
@@ -1740,13 +1859,7 @@ export async function runSync(options = {}) {
   const stagingDir = path.join(repoRoot, 'data/etsy/.staging');
   const stagedMediaDir = path.join(stagingDir, 'media');
 
-  const budgetCap = options.requestBudget
-    ?? Number(env.ETSY_SYNC_REQUEST_BUDGET ?? DEFAULT_REQUEST_BUDGET);
-  if (!Number.isInteger(budgetCap) || budgetCap < 1) {
-    throw new SyncError('ETSY_SYNC_REQUEST_BUDGET must be a positive integer.', {
-      code: 'REQUEST_BUDGET',
-    });
-  }
+  const budgetCap = resolveRequestBudget(options.requestBudget, env.ETSY_SYNC_REQUEST_BUDGET);
   const budget = { cap: budgetCap, used: 0 };
   const budgetedFetch = createBudgetedFetch(budget, fetchImpl);
 
@@ -1954,7 +2067,7 @@ async function main() {
 
   try {
     if (recover) {
-      await recoverCatalog({ repoRoot });
+      await recoverCatalog({ repoRoot, dryRun });
       return;
     }
     await runSync({ repoRoot, dryRun, bootstrap });
