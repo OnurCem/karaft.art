@@ -387,75 +387,92 @@ describe('field precedence, image roles, and Share & Save URLs', () => {
     expect(result.published[0]?.etsyShareSaveVerified).toBe(false);
   });
 
-  it('treats an overlay Share & Save URL as unverified when its listing ID does not match the piece', () => {
-    const result = mergePieces({
-      snapshot: loadFixtureSnapshot(),
-      overlays: [
-        overlayFrom(
-          'mismatched-share-save',
-          baseOverlay({
-            etsyShareSaveUrl:
-              'https://karaftart.etsy.com/listing/9000000002/umber-coffee-mug',
-          }),
-        ),
-      ],
-      projectRoot,
-    });
+  it('rejects an overlay Share & Save URL whose listing ID does not match the piece', () => {
+    const overlay = baseOverlay();
+    overlay.etsyShareSaveUrl =
+      'https://karaftart.etsy.com/listing/9000000002/umber-coffee-mug';
 
-    expect(result.published[0]?.etsyShareSaveUrl).toBe(
-      'https://karaftart.etsy.com/listing/9000000002/umber-coffee-mug',
-    );
-    expect(result.published[0]?.etsyShareSaveVerified).toBe(false);
-  });
-
-  it('rejects a seller override that is not on karaftart.etsy.com', () => {
     expect(() =>
       mergePieces({
         snapshot: loadFixtureSnapshot(),
-        overlays: [
-          overlayFrom(
-            'bad-share-save',
-            baseOverlay({
-              etsyShareSaveUrl: 'https://www.etsy.com/listing/9000000001/speckled-latte-mug',
-            }),
-          ),
-        ],
+        overlays: [overlayFrom('mismatched-share-save', overlay)],
+        projectRoot,
+      }),
+    ).toThrow(
+      /Piece mismatched-share-save \(listing 9000000001\).*listing ID 9000000002 does not match piece listing ID 9000000001/,
+    );
+  });
+
+  it('rejects an overlay Share & Save URL with no parseable listing ID', () => {
+    const overlay = baseOverlay();
+    overlay.etsyShareSaveUrl = 'https://karaftart.etsy.com';
+
+    expect(() =>
+      mergePieces({
+        snapshot: loadFixtureSnapshot(),
+        overlays: [overlayFrom('shop-link-share-save', overlay)],
+        projectRoot,
+      }),
+    ).toThrow(/no parseable \/listing\/<id>\/ path/);
+  });
+
+  it('rejects overlay Share & Save URLs that use http, another host, query, fragment, userinfo or port', () => {
+    const cases = [
+      'http://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+      'https://www.etsy.com/listing/9000000001/speckled-latte-mug',
+      'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug?utm_source=seller',
+      'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug#reviews',
+      'https://evil.example@karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+      'https://karaftart.etsy.com:8443/listing/9000000001/speckled-latte-mug',
+    ];
+
+    for (const etsyShareSaveUrl of cases) {
+      const overlay = baseOverlay();
+      overlay.etsyShareSaveUrl = etsyShareSaveUrl;
+      expect(() =>
+        mergePieces({
+          snapshot: loadFixtureSnapshot(),
+          overlays: [overlayFrom('invalid-share-save', overlay)],
+          projectRoot,
+        }),
+      ).toThrow(/Piece invalid-share-save/);
+    }
+  });
+
+  it('rejects a seller override that is not on karaftart.etsy.com', () => {
+    const overlay = baseOverlay();
+    overlay.etsyShareSaveUrl =
+      'https://www.etsy.com/listing/9000000001/speckled-latte-mug';
+    expect(() =>
+      mergePieces({
+        snapshot: loadFixtureSnapshot(),
+        overlays: [overlayFrom('bad-share-save', overlay)],
         projectRoot,
       }),
     ).toThrow(/etsyShareSaveUrl/);
   });
 
   it('rejects a seller override that contains userinfo', () => {
+    const overlay = baseOverlay();
+    overlay.etsyShareSaveUrl =
+      'https://evil.example@karaftart.etsy.com/listing/9000000001/speckled-latte-mug';
     expect(() =>
       mergePieces({
         snapshot: loadFixtureSnapshot(),
-        overlays: [
-          overlayFrom(
-            'userinfo-share-save',
-            baseOverlay({
-              etsyShareSaveUrl:
-                'https://evil.example@karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
-            }),
-          ),
-        ],
+        overlays: [overlayFrom('userinfo-share-save', overlay)],
         projectRoot,
       }),
     ).toThrow(/etsyShareSaveUrl/);
   });
 
   it('rejects a seller override that contains a port', () => {
+    const overlay = baseOverlay();
+    overlay.etsyShareSaveUrl =
+      'https://karaftart.etsy.com:8443/listing/9000000001/speckled-latte-mug';
     expect(() =>
       mergePieces({
         snapshot: loadFixtureSnapshot(),
-        overlays: [
-          overlayFrom(
-            'port-share-save',
-            baseOverlay({
-              etsyShareSaveUrl:
-                'https://karaftart.etsy.com:8443/listing/9000000001/speckled-latte-mug',
-            }),
-          ),
-        ],
+        overlays: [overlayFrom('port-share-save', overlay)],
         projectRoot,
       }),
     ).toThrow(/etsyShareSaveUrl/);

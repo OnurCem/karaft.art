@@ -158,6 +158,61 @@ export function isKaraftShareSaveUrl(value) {
 }
 
 /**
+ * Overlay buy URLs must name the same listing as the overlay and stay a
+ * clean https Share & Save listing link.
+ *
+ * @param {string} filename
+ * @param {string} listingId
+ * @param {unknown} value
+ * @returns {string | null}
+ */
+function overlayBuyUrlError(filename, listingId, value) {
+  const piece = filename.replace(/\.md$/, '');
+  const prefix = `Overlay ${piece} (listing ${listingId})`;
+
+  if (typeof value !== 'string' || value.trim() === '' || value !== value.trim()) {
+    return `${prefix}: etsyShareSaveUrl is missing or not a usable URL.`;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return `${prefix}: etsyShareSaveUrl is not a valid URL.`;
+  }
+
+  if (parsed.protocol !== 'https:') {
+    return `${prefix}: etsyShareSaveUrl must use https on ${KARAFT_ETSY_HOST}.`;
+  }
+  if (parsed.hostname !== KARAFT_ETSY_HOST) {
+    return `${prefix}: etsyShareSaveUrl must be an https URL on ${KARAFT_ETSY_HOST} without userinfo or a port.`;
+  }
+  if (parsed.username !== '' || parsed.password !== '') {
+    return `${prefix}: etsyShareSaveUrl must not contain userinfo.`;
+  }
+  if (urlHasUserinfoOrPort(value, parsed)) {
+    return `${prefix}: etsyShareSaveUrl must not contain a port.`;
+  }
+  if (value.includes('?') || parsed.search !== '') {
+    return `${prefix}: etsyShareSaveUrl must not contain a query string.`;
+  }
+  if (value.includes('#') || parsed.hash !== '') {
+    return `${prefix}: etsyShareSaveUrl must not contain a fragment.`;
+  }
+
+  const match = /^\/listing\/(\d+)(?:\/|$)/.exec(parsed.pathname);
+  const urlListingId = match?.[1] ?? null;
+  if (!urlListingId) {
+    return `${prefix}: etsyShareSaveUrl has no parseable /listing/<id>/ path.`;
+  }
+  if (urlListingId !== listingId) {
+    return `${prefix}: etsyShareSaveUrl listing ID ${urlListingId} does not match piece listing ID ${listingId}.`;
+  }
+
+  return null;
+}
+
+/**
  * Media downloads must use https on etsystatic.com or a subdomain.
  * Userinfo, ports, look-alike hosts and non-https URLs are rejected.
  *
@@ -472,11 +527,10 @@ export async function readOverlayListingIds(repoRoot) {
 
     const shareSaveUrl = /** @type {{ etsyShareSaveUrl?: unknown }} */ (parsed).etsyShareSaveUrl;
     if (shareSaveUrl != null && shareSaveUrl !== '') {
-      if (!isKaraftShareSaveUrl(shareSaveUrl)) {
-        throw new SyncError(
-          `Overlay ${filename} etsyShareSaveUrl must be an https URL on ${KARAFT_ETSY_HOST} without userinfo or a port.`,
-          { code: 'BUY_LINK_INVALID' },
-        );
+      const overlayListingId = toDigitId(listingId);
+      const buyLinkError = overlayBuyUrlError(filename, overlayListingId, shareSaveUrl);
+      if (buyLinkError) {
+        throw new SyncError(buyLinkError, { code: 'BUY_LINK_INVALID' });
       }
     }
   }

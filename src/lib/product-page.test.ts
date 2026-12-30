@@ -89,19 +89,28 @@ describe('product page helpers', () => {
     expect(isPurchasable('sold-out')).toBe(false);
   });
 
-  it('returns the verified Share & Save URL without query strings or fragments', () => {
+  it('returns the matching Share & Save URL unchanged', () => {
     expect(
       productBuyHref(
         'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
         '9000000001',
       ),
     ).toBe('https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug');
-    expect(
+  });
+
+  it('rejects a buy URL with a query, fragment, or a different listing ID', () => {
+    expect(() =>
       productBuyHref(
         'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug?utm_source=seller&ref=track#details',
         '9000000001',
       ),
-    ).toBe('https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug');
+    ).toThrow(/query string|fragment/);
+    expect(() =>
+      productBuyHref(
+        'https://karaftart.etsy.com/listing/9000000002/umber-coffee-mug',
+        '9000000001',
+      ),
+    ).toThrow(/listing ID 9000000002 does not match piece listing ID 9000000001/);
   });
 
   it('rejects a buy URL that is not a Karaft Share & Save link', () => {

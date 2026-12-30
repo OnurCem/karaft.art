@@ -174,12 +174,24 @@ describe('product JSON-LD', () => {
     ).toBe(SHARE_SAVE);
   });
 
-  it('strips query strings and fragments from a verified offer URL', () => {
-    expect(
+  it('rejects a verified offer URL that carries a query string or fragment', () => {
+    expect(() =>
       productOfferUrl({
         listingId: '9000000001',
         listingUrl: LISTING_URL,
         etsyShareSaveUrl: `${SHARE_SAVE}?utm_source=seller#reviews`,
+        etsyShareSaveVerified: true,
+        production: true,
+      }),
+    ).toThrow(/query string|fragment/);
+  });
+
+  it('uses a matching verified Share & Save URL as the offer url', () => {
+    expect(
+      productOfferUrl({
+        listingId: '9000000001',
+        listingUrl: LISTING_URL,
+        etsyShareSaveUrl: SHARE_SAVE,
         etsyShareSaveVerified: true,
         production: true,
       }),

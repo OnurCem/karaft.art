@@ -450,4 +450,49 @@ describe('production builds exclude internal pages', () => {
     },
     BUILD_TIMEOUT_MS,
   );
+
+  it(
+    'fails production and fixture builds when an overlay buy URL names a different listing',
+    async () => {
+      const projectDir = await copyProject();
+      await approveLegalCopy(projectDir);
+      await confirmCareClaimsInTempCopy(projectDir);
+      const overlayPath = path.join(
+        projectDir,
+        'src/content/pieces/speckled-latte-mug.md',
+      );
+      const original = await readFile(overlayPath, 'utf8');
+      await writeFile(
+        overlayPath,
+        original.replace(
+          'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+          'https://karaftart.etsy.com/listing/9000000002/umber-coffee-mug',
+        ),
+      );
+      const snapshotPath = await writeFixtureCatalogSnapshot(projectDir);
+
+      const production = runAstroBuild(projectDir, {
+        KARAFT_PRODUCTION: 'true',
+        ETSY_SNAPSHOT: snapshotPath,
+      });
+      expect(production.status).not.toBe(0);
+      expect(production.output).toMatch(/speckled-latte-mug/);
+      expect(production.output).toMatch(/9000000002/);
+      expect(production.output).toMatch(/9000000001/);
+
+      const fixture = runAstroBuild(
+        projectDir,
+        {
+          KARAFT_PRODUCTION: undefined,
+          PROD: undefined,
+        },
+        'dist-fixture-mismatch',
+      );
+      expect(fixture.status).not.toBe(0);
+      expect(fixture.output).toMatch(/speckled-latte-mug/);
+      expect(fixture.output).toMatch(/9000000002/);
+      expect(fixture.output).toMatch(/9000000001/);
+    },
+    BUILD_TIMEOUT_MS * 2,
+  );
 });

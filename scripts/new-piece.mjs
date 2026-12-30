@@ -74,12 +74,25 @@ export const writtenOverlaySchema = z
     fulfillment: z.enum(['made-to-order']).optional(),
     etsyShareSaveUrl: z
       .url()
-      .refine(isKaraftShareSaveUrl, {
-        message: `Must be an https URL on ${KARAFT_ETSY_HOST} without userinfo or a port`,
+      .refine(isKaraftOverlayBuyUrl, {
+        message: `Must be an https URL on ${KARAFT_ETSY_HOST} with a /listing/<id>/ path and no query, fragment, userinfo or port`,
       })
       .optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((overlay, context) => {
+    if (!overlay.etsyShareSaveUrl) {
+      return;
+    }
+    const urlListingId = overlayBuyListingId(overlay.etsyShareSaveUrl);
+    if (urlListingId !== overlay.etsyListingId) {
+      context.addIssue({
+        code: 'custom',
+        message: `etsyShareSaveUrl listing ID ${urlListingId ?? 'none'} does not match etsyListingId ${overlay.etsyListingId}`,
+        path: ['etsyShareSaveUrl'],
+      });
+    }
+  });
 
 export class NewPieceError extends Error {
   /**
@@ -109,11 +122,28 @@ function isKaraftShareSaveUrl(value) {
       url.hostname === KARAFT_ETSY_HOST &&
       url.username === '' &&
       url.password === '' &&
-      url.port === ''
+      url.port === '' &&
+      !/^https:\/\/[^/?#]*:\d+/i.test(value)
     );
   } catch {
     return false;
   }
+}
+
+function overlayBuyListingId(value) {
+  try {
+    const match = /^\/listing\/(\d+)(?:\/|$)/.exec(new URL(value).pathname);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function isKaraftOverlayBuyUrl(value) {
+  if (!isKaraftShareSaveUrl(value) || value.includes('?') || value.includes('#')) {
+    return false;
+  }
+  return overlayBuyListingId(value) !== null;
 }
 
 /**
