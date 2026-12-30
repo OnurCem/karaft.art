@@ -86,9 +86,9 @@ const similarHref = categoryPagePath(category);
   </a>
   {
     soldOut ? (
-      <p class="product-card__similar">
+      <div class="product-card__similar">
         <a href={similarHref}>View Similar →</a>
-      </p>
+      </div>
     ) : null
   }
 </article>
@@ -180,6 +180,10 @@ const similarHref = categoryPagePath(category);
   }
 
   .product-card__similar a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--hit-area-min);
+    min-inline-size: var(--hit-area-min);
     color: var(--color-accent);
     font-family: var(--font-sans);
     font-size: var(--text-label);
