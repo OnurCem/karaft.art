@@ -95,7 +95,12 @@ function isAllowedEtsyHref(href: string): boolean {
 }
 
 function isStyleguidePage(pagePath: string): boolean {
-  return relative(distDir, pagePath).replaceAll('\\', '/').startsWith('_styleguide/');
+  const normalized = pagePath.replaceAll('\\', '/');
+  return (
+    normalized.includes('/_styleguide/') ||
+    normalized.startsWith('_styleguide/') ||
+    relative(distDir, pagePath).replaceAll('\\', '/').startsWith('_styleguide/')
+  );
 }
 
 function isAllowedMailto(href: string): boolean {

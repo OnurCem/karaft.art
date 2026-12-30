@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -70,7 +70,44 @@ async function removeOverlayShareSaveUrl(
   await writeFile(filePath, updated);
 }
 
-function runProductionBuild(projectDir: string): {
+async function writeTempCatalogSnapshot(projectDir: string): Promise<string> {
+  const snapshotPath = path.join(projectDir, 'catalog-snapshot.json');
+  await writeFile(
+    snapshotPath,
+    await readFile(path.join(projectDir, 'data/fixtures/etsy-snapshot.json')),
+  );
+  return snapshotPath;
+}
+
+async function confirmCareClaimsInTempCopy(projectDir: string): Promise<void> {
+  const piecesDir = path.join(projectDir, 'src/content/pieces');
+  for (const name of readdirSync(piecesDir).filter((entry) => entry.endsWith('.md'))) {
+    const overlayPath = path.join(piecesDir, name);
+    const original = await readFile(overlayPath, 'utf8');
+    if (
+      original.includes('careConfirmedBy:') ||
+      (!/careVerified:\s*true/.test(original) &&
+        !/foodSafe:\s*true/.test(original) &&
+        !/leadFree:\s*true/.test(original) &&
+        !/microwaveSafe:\s*true/.test(original) &&
+        !/dishwasherSafe:\s*true/.test(original))
+    ) {
+      continue;
+    }
+    await writeFile(
+      overlayPath,
+      original.replace(
+        /careVerified: (true|false)\n/,
+        'careVerified: $1\ncareConfirmedBy: owner\ncareConfirmedAt: "2026-12-30"\n',
+      ),
+    );
+  }
+}
+
+function runProductionBuild(
+  projectDir: string,
+  snapshotPath: string,
+): {
   status: number | null;
   output: string;
 } {
@@ -82,6 +119,7 @@ function runProductionBuild(projectDir: string): {
       ...process.env,
       ASTRO_TELEMETRY_DISABLED: '1',
       KARAFT_PRODUCTION: 'true',
+      ETSY_SNAPSHOT: snapshotPath,
     },
   });
 
@@ -110,9 +148,11 @@ describe('production structured data', () => {
     async () => {
       const projectDir = await copyProject();
       await approveLegalCopy(projectDir);
+      await confirmCareClaimsInTempCopy(projectDir);
       await removeOverlayShareSaveUrl(projectDir, UNVERIFIED_SLUG);
+      const snapshotPath = await writeTempCatalogSnapshot(projectDir);
 
-      const result = runProductionBuild(projectDir);
+      const result = runProductionBuild(projectDir, snapshotPath);
       expect(result.status, result.output).toBe(0);
 
       const unverifiedPath = path.join(
