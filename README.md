@@ -17,6 +17,7 @@ npm run preview
 npm run check
 npm test
 npm run test:dist
+npm run test:e2e
 ```
 
 - `npm install` installs dependencies.
@@ -26,5 +27,6 @@ npm run test:dist
 - `npm run check` runs Astro and TypeScript diagnostics.
 - `npm test` runs unit tests.
 - `npm run test:dist` runs built-output tests against `dist/` after `npm run build`.
+- `npm run test:e2e` runs Playwright Chromium tests against `astro preview` after `npm run build`. Install the browser once with `npx playwright install chromium`.
 
 Copy `.env.example` to `.env` when you need Etsy API credentials. Keep real values out of git.

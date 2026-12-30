@@ -58,6 +58,27 @@ describe('built style-guide page', () => {
     );
   });
 
+  it('renders the FAQ accordion with native details and summary', () => {
+    const root = parse(readFileSync(styleguideHtmlPath, 'utf8'));
+    const accordions = root.querySelectorAll('[data-faq-accordion]');
+    expect(accordions.length).toBeGreaterThan(0);
+
+    const liveFaq = accordions[0];
+    expect(liveFaq?.querySelector('#mug-faq-heading')?.text).toContain('Mug FAQ');
+
+    const items = liveFaq?.querySelectorAll('details.faq__item') ?? [];
+    expect(items.length).toBe(5);
+    for (const item of items) {
+      expect(item.querySelector('summary.faq__summary')).toBeTruthy();
+      expect(item.querySelector('.faq__answer')?.text.length).toBeGreaterThan(0);
+      expect(item.hasAttribute('open')).toBe(false);
+    }
+
+    expect(liveFaq?.innerHTML).toContain(
+      'Are the mugs dishwasher and microwave safe?',
+    );
+  });
+
   it('keeps Buy on Etsy as a plain external link', () => {
     const root = parse(readFileSync(styleguideHtmlPath, 'utf8'));
     const buyLinks = root

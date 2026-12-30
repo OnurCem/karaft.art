@@ -13,6 +13,7 @@
     "check": "astro check",
     "test": "vitest run",
     "test:dist": "vitest run --config vitest.dist.config.ts",
+    "test:e2e": "playwright test",
     "astro": "astro"
   },
   "dependencies": {
@@ -22,6 +23,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@playwright/test": "1.66.1",
     "node-html-parser": "^9.1.0",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
