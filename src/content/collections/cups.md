@@ -1,5 +1,5 @@
 ---
-title: Handmade stoneware cups
+title: Handmade ceramic cups
 intro: Wheel-thrown cups for espresso, short tea, and quiet pauses at the table. Explore handleless forms and glazes inspired by honey, salt, and stone.
 faqHeading: Cup FAQ
 buyingGuide:

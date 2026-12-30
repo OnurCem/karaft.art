@@ -79,7 +79,7 @@ describe('built home page', () => {
 
     expect(root.querySelectorAll('h1')).toHaveLength(1);
     expect(root.querySelector('h1')?.text.replace(/\s+/g, ' ').trim()).toBe(
-      'Wheel-thrown stoneware for everyday rituals.',
+      'Wheel-thrown ceramics for everyday rituals.',
     );
     expect(root.querySelectorAll('title')).toHaveLength(1);
     expect(root.querySelector('title')?.text.trim()).toBe(HOME_DOCUMENT_TITLE);

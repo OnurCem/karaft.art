@@ -39,7 +39,7 @@ Verified contrast (PDF p.2): Charcoal/Alabaster 15.86:1 · Stone Gray/Alabaster 
 | Body | 16–20 / 24–30 | 16–17 / 24–25 | Sans |
 | Labels & metadata | 12–15 / 18–22 | 12–15 / 18–22 | Sans |
 
-Use `clamp()` between the mobile and desktop values. Note: handoff md writes Display as `clamp(52px, 6vw, 92px)`; PDF p.2 says 84–92 at desktop. 6vw at 1440 = 86.4px, inside the PDF range, so the clamp is conformant. Eyebrows (e.g. `SMALL-BATCH STONEWARE · IZMIR`, `MUG BUYING GUIDE`) are uppercase sans labels in Kiln Rust with letter-spacing.
+Use `clamp()` between the mobile and desktop values. Note: handoff md writes Display as `clamp(52px, 6vw, 92px)`; PDF p.2 says 84–92 at desktop. 6vw at 1440 = 86.4px, inside the PDF range, so the clamp is conformant. Eyebrows (e.g. `SMALL-BATCH CERAMICS · IZMIR`, `MUG BUYING GUIDE`) are uppercase sans labels in Kiln Rust with letter-spacing.
 
 ### Spacing, layout, shape
 - Spacing scale: `4, 8, 12, 16, 20, 24, 32, 48, 64, 72, 96` px (`--space-1` … `--space-11`). No other values.
@@ -77,7 +77,7 @@ States listed are the only ones designed. Disabled states are not used anywhere 
 
 ### Footer (PDF p.3, p.7; updated for C-01, C-04, C-10)
 - Shared footer on **every page template**: Home, Collection, Product detail, Studio & Care, Terms, Privacy, 404, the editorial fallback, and temporary internal pages.
-- `--color-surface` background. Three columns: logo + "Handmade stoneware from Izmir, Turkey." · `EXPLORE` (Mugs, Cups, Plates, Studio & Care) · `FIND THE STUDIO` (`Instagram ↗`, `Etsy Shop ↗`). The logo is Karaft Art's own `kARafT` mark (as used on the Etsy storefront), no Etsy logo. Column labels are rust uppercase eyebrows.
+- `--color-surface` background. Three columns: logo + "Handmade ceramics from Izmir, Turkey." · `EXPLORE` (Mugs, Cups, Plates, Studio & Care) · `FIND THE STUDIO` (`Instagram ↗`, `Etsy Shop ↗`). The logo is Karaft Art's own `kARafT` mark (as used on the Etsy storefront), no Etsy logo. Column labels are rust uppercase eyebrows.
 - **Etsy trademark notice (C-04):** directly below the three columns, separated from them by 32px and a 1px `--color-border` top rule with 24px padding above the text. Render it as its own full-width, left-aligned paragraph, before the bottom line:
   > The term 'Etsy' is a trademark of Etsy, Inc. This Application uses Etsy's API, but is not endorsed or certified by Etsy.
   Use this exact wording from section 1 of the Etsy API terms (`research/etsy-compliance.md` R-04; plan §3a), without paraphrasing. Sans, regular, body-small **16px / 24px** at every width, `--color-text` (#1F1D1A) on `--color-surface` (#F2EDE4): **14.42:1**, well above 4.5:1. This is the minimum body size in the existing type scale.
@@ -88,7 +88,7 @@ States listed are the only ones designed. Disabled states are not used anywhere 
 ### Branding: logo, favicon and OG image (C-10)
 - The header logo (desktop and mobile), footer logo, favicon set and every OG image use only Karaft Art's own `kARafT` mark (as used on the Etsy storefront), no Etsy logo. Never use an Etsy logo, Etsy-like lettering or mark, Etsy orange or any Etsy-like look. Until Onur supplies the logo file, the placeholder is the plain text `Karaft Art` in the site's serif font.
 - **Favicon:** square icons (ICO, SVG and Apple touch icon) with Karaft Art's own mark, or its initial `K` from that mark when the full word is illegible at 16px. Use `--color-text` on `--color-bg`, with square corners. Check legibility at 16 × 16 and 32 × 32px.
-- **Default OG image:** 1200 × 630px (social preview format, separate from the 3:2 site media frames), `--color-bg` background, Karaft Art's own mark in the dominant position, with "Handmade stoneware from Izmir, Turkey." and `karaft.art` in `--color-text` or `--color-muted`. Optional imagery is Karaft Art's own studio photography. Default OG alt text: `Karaft Art — handmade stoneware from Izmir, Turkey`.
+- **Default OG image:** 1200 × 630px (social preview format, separate from the 3:2 site media frames), `--color-bg` background, Karaft Art's own mark in the dominant position, with "Handmade ceramics from Izmir, Turkey." and `karaft.art` in `--color-text` or `--color-muted`. Optional imagery is Karaft Art's own studio photography. Default OG alt text: `Karaft Art — handmade ceramics from Izmir, Turkey`.
 - Page-specific OG images (for example a product photo, subject to the plan's freshness rules) follow the same rule: any branding added to them is Karaft Art's own mark only, and no Etsy branding is added.
 
 ### Breadcrumb

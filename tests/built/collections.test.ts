@@ -13,8 +13,8 @@ const COLLECTIONS = [
     slug: 'mugs',
     path: 'mugs/index.html',
     canonical: 'https://karaft.art/mugs/',
-    title: 'Handmade stoneware mugs · Karaft Art',
-    heading: 'Handmade stoneware mugs',
+    title: 'Handmade ceramic mugs · Karaft Art',
+    heading: 'Handmade ceramic mugs',
     breadcrumb: 'Mugs',
     faqHeading: 'Mug FAQ',
     pieces: [
@@ -27,8 +27,8 @@ const COLLECTIONS = [
     slug: 'cups',
     path: 'cups/index.html',
     canonical: 'https://karaft.art/cups/',
-    title: 'Handmade stoneware cups · Karaft Art',
-    heading: 'Handmade stoneware cups',
+    title: 'Handmade ceramic cups · Karaft Art',
+    heading: 'Handmade ceramic cups',
     breadcrumb: 'Cups',
     faqHeading: 'Cup FAQ',
     pieces: [
@@ -44,8 +44,8 @@ const COLLECTIONS = [
     slug: 'plates',
     path: 'plates/index.html',
     canonical: 'https://karaft.art/plates/',
-    title: 'Handmade stoneware plates · Karaft Art',
-    heading: 'Handmade stoneware plates',
+    title: 'Handmade ceramic plates · Karaft Art',
+    heading: 'Handmade ceramic plates',
     breadcrumb: 'Plates',
     faqHeading: 'Plate FAQ',
     pieces: [

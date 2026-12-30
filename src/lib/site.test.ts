@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ETSY_SHOP_URL, ETSY_TRADEMARK_NOTICE } from './site';
+import { ETSY_SHOP_URL, ETSY_TRADEMARK_NOTICE, SITE_TAGLINE } from './site';
 
 describe('site constants', () => {
   it('keeps the Etsy shop link as the plain Share & Save host URL', () => {
@@ -10,5 +10,9 @@ describe('site constants', () => {
     expect(ETSY_TRADEMARK_NOTICE).toBe(
       "The term 'Etsy' is a trademark of Etsy, Inc. This Application uses Etsy's API, but is not endorsed or certified by Etsy.",
     );
+  });
+
+  it('describes the studio with accurate ceramics wording', () => {
+    expect(SITE_TAGLINE).toBe('Handmade ceramics from Izmir, Turkey.');
   });
 });

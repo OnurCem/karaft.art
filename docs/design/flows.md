@@ -36,7 +36,7 @@ Full mockups exist in the PDF for all four page templates at 1440 and 390, so no
 Purpose: introduce the studio and route visitors to collections and featured pieces.
 Sections, top to bottom:
 1. Header (active state: none).
-2. Hero: eyebrow `SMALL-BATCH STONEWARE · IZMIR`; display H1 "Wheel-thrown stoneware for *everyday rituals.*" (italic part in Kiln Rust); subtext "Small-batch ceramic mugs, cups, and plates crafted in Izmir, Turkey."; primary button `Explore the Collection` (→ `/mugs/`); 3:2 hero image, eager + high fetch priority. Desktop: text left, image right. Mobile: text, button, then image.
+2. Hero: eyebrow `SMALL-BATCH CERAMICS · IZMIR`; display H1 "Wheel-thrown ceramics for *everyday rituals.*" (italic part in Kiln Rust); subtext "Small-batch ceramic mugs, cups, and plates crafted in Izmir, Turkey."; primary button `Explore the Collection` (→ `/mugs/`); 3:2 hero image, eager + high fetch priority. Desktop: text left, image right. Mobile: text, button, then image.
 3. `Shop by collection`: 3 collection cards (Mugs, Cups, Plates), each with a 3:2 image frame.
 4. `Fresh from the kiln` on Soft Clay band: 6 product cards with `featured: true`, 3 columns desktop / 2 mobile; 3:2 image frames.
 5. Studio & Care teaser: 3:2 wheel photo + eyebrow `STUDIO & CARE`, H2 "Made slowly, used every day.", body, link `Visit the studio →`. 2 columns desktop, stacked mobile.
@@ -46,7 +46,7 @@ Sections, top to bottom:
 Purpose: list every piece in a category and rank for category searches.
 1. Header (active: current category).
 2. Breadcrumb `Home / Mugs`.
-3. H1 (`Handmade stoneware mugs`), 2-sentence muted intro, divider, piece count (`3 pieces`).
+3. H1 (`Handmade ceramic mugs`), 2-sentence muted intro, divider, piece count (`3 pieces`).
 4. Product grid, 3 columns desktop / 2 mobile, includes sold-out pieces; 3:2 image frames.
 5. Buying guide on Soft Clay: eyebrow, H2, 5 subsections in 2 columns (1 on mobile).
 6. FAQ on Alabaster: H2 (`Mug FAQ`) left, 4–5 `<details>` items right; stacked on mobile.

@@ -5,7 +5,7 @@ export const DEFAULT_OG_IMAGE = '/og-default.png';
 
 /** Alt text specified for the default studio OG image. */
 export const DEFAULT_OG_IMAGE_ALT =
-  'Karaft Art — handmade stoneware from Izmir, Turkey';
+  'Karaft Art — handmade ceramics from Izmir, Turkey';
 
 export const DEFAULT_OG_IMAGE_WIDTH = 1200;
 export const DEFAULT_OG_IMAGE_HEIGHT = 630;

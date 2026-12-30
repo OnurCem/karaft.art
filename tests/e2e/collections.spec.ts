@@ -7,19 +7,19 @@ const screenshotDir =
 const collections = [
   {
     path: '/mugs/',
-    heading: 'Handmade stoneware mugs',
+    heading: 'Handmade ceramic mugs',
     count: '3 pieces',
     nav: 'Mugs',
   },
   {
     path: '/cups/',
-    heading: 'Handmade stoneware cups',
+    heading: 'Handmade ceramic cups',
     count: '6 pieces',
     nav: 'Cups',
   },
   {
     path: '/plates/',
-    heading: 'Handmade stoneware plates',
+    heading: 'Handmade ceramic plates',
     count: '2 pieces',
     nav: 'Plates',
   },
@@ -112,7 +112,7 @@ for (const viewport of [
       mkdirSync(screenshotDir, { recursive: true });
       await page.goto('/mugs/');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-        'Handmade stoneware mugs',
+        'Handmade ceramic mugs',
       );
       await page.screenshot({
         path: `${screenshotDir}/mugs-${viewport.name}.png`,

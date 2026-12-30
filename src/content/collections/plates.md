@@ -1,6 +1,6 @@
 ---
-title: Handmade stoneware plates
-intro: Wheel-thrown plates and saucers for everyday meals, small servings, and the cup beside them. Explore linen, sage, and oat glazes with the quiet variation of handmade stoneware.
+title: Handmade ceramic plates
+intro: Wheel-thrown plates and saucers for everyday meals, small servings, and the cup beside them. Explore linen, sage, and oat glazes with the quiet variation of handmade ceramics.
 faqHeading: Plate FAQ
 buyingGuide:
   eyebrow: PLATE BUYING GUIDE
@@ -9,7 +9,7 @@ buyingGuide:
     - title: Sizing & shape
       body: Think about how you eat most often. An 18 cm plate suits a side, pastry, or small serving. Choose around 26 cm for a dinner plate with room for a full meal. A 14 cm saucer is sized for a cup, a spoon, or a small biscuit. Listing diameters describe the piece, and the usable centre is usually a little smaller.
     - title: Serving & feel
-      body: A stoneware plate takes a moment to warm through if you serve hot food. A raised rim helps keep sauces in place, while a flatter well feels more open. Check the diameter if you need a plate that fits a shelf, a tray, or a particular table setting.
+      body: A ceramic plate takes a moment to warm through if you serve hot food. A raised rim helps keep sauces in place, while a flatter well feels more open. Check the diameter if you need a plate that fits a shelf, a tray, or a particular table setting.
     - title: Clay & glaze
       body: Look at the rim, well, and foot in the listing photos. Speckled clay can add tiny flecks to a pale glaze, and the colour may deepen where the glaze collects. A gloss finish reflects more light, while a satin glaze tends to read softer. An exposed clay foot gives the piece a different feel from the glazed surface. Glaze colour can also look warmer or cooler in different rooms.
     - title: Finding a set
