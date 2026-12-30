@@ -22,6 +22,90 @@ function collectCss(directory: string): string {
     .join('\n');
 }
 
+interface CssRule {
+  selector: string;
+  color?: string;
+  order: number;
+}
+
+function collectCssRules(css: string): CssRule[] {
+  const rules: CssRule[] = [];
+  const rulePattern = /([^{}]+)\{([^{}]+)\}/g;
+  let order = 0;
+  for (const match of css.matchAll(rulePattern)) {
+    const selector = match[1]?.trim() ?? '';
+    const body = match[2] ?? '';
+    if (!selector || selector.startsWith('@')) {
+      continue;
+    }
+    const colorMatch = /(?:^|;)\s*color\s*:\s*([^;]+)/.exec(body);
+    rules.push({
+      selector,
+      color: colorMatch?.[1]?.trim(),
+      order,
+    });
+    order += 1;
+  }
+  return rules;
+}
+
+function selectorSpecificity(selector: string): number {
+  const cleaned = selector
+    .replace(/:not\(([^)]+)\)/g, '$1')
+    .replace(/\[[^\]]+\]/g, 'A')
+    .replace(/::?[a-z-]+/gi, '');
+  const ids = cleaned.match(/#[\w-]+/g)?.length ?? 0;
+  const classes = cleaned.match(/\.[\w-]+/g)?.length ?? 0;
+  const attributes = cleaned.match(/A/g)?.length ?? 0;
+  return ids * 100 + (classes + attributes) * 10;
+}
+
+function ruleMatchesLabel(
+  selector: string,
+  classNames: string[],
+): boolean {
+  return selector.split(',').some((part) => {
+    const trimmed = part.trim();
+    if (!trimmed || trimmed.includes(' ') || trimmed.includes(':')) {
+      return false;
+    }
+    const required = [...trimmed.matchAll(/\.([\w-]+)/g)].map(
+      (match) => match[1] ?? '',
+    );
+    return (
+      required.length > 0 && required.every((name) => classNames.includes(name))
+    );
+  });
+}
+
+function resolveCssValue(css: string, value: string): string {
+  const variable = /^var\((--[a-z0-9-]+)\)$/i.exec(value.trim());
+  if (!variable) {
+    return value.trim();
+  }
+  const token = variable[1] ?? '';
+  const tokenMatch = new RegExp(`${token}\\s*:\\s*([^;]+)`).exec(css);
+  return tokenMatch?.[1]?.trim() ?? value.trim();
+}
+
+function resolveComputedColor(css: string, classNames: string[]): string {
+  const winners = collectCssRules(css)
+    .filter(
+      (rule) => rule.color && ruleMatchesLabel(rule.selector, classNames),
+    )
+    .sort((left, right) => {
+      const specificity =
+        selectorSpecificity(left.selector) - selectorSpecificity(right.selector);
+      return specificity !== 0 ? specificity : left.order - right.order;
+    });
+
+  const winning = winners.at(-1)?.color;
+  if (!winning) {
+    throw new Error('No color rule matched the sold-out label.');
+  }
+  return resolveCssValue(css, winning).toUpperCase();
+}
+
 function readSandbox() {
   expect(
     existsSync(sandboxHtmlPath),
@@ -74,6 +158,9 @@ describe('/_sandbox/cards/ product cards', () => {
     const soldOutLabel = soldOutCard?.querySelector('.small-accent');
     expect(soldOutLabel?.text).toContain('Sold Out');
     expect(soldOutLabel?.classList.contains('small-accent')).toBe(true);
+    expect(soldOutLabel?.classList.contains('product-card__availability')).toBe(
+      false,
+    );
 
     const buyLinks = (soldOutCard?.querySelectorAll('a') ?? []).filter((link) =>
       /buy/i.test(link.text),
@@ -93,6 +180,28 @@ describe('/_sandbox/cards/ product cards', () => {
     expect(hoverImage).toBeTruthy();
     expect(hoverImage?.tagName.toLowerCase()).toBe('img');
     expect(hoverImage?.getAttribute('loading')).toBe('lazy');
+
+    const { html } = readSandbox();
+    const css = `${collectCss(distDir)}\n${html}`;
+    expect(css).toMatch(
+      /\.product-card__image--hover(?:\[[^\]]+\])?\{[^}]*background:\s*var\(--color-surface\)/,
+    );
+  });
+
+  it('computes the sold-out label color as Deep Rust from small-accent', () => {
+    const { html, root } = readSandbox();
+    const soldOutLabel = root.querySelector(
+      '[data-sandbox-card="sold-out"] .small-accent',
+    );
+    expect(soldOutLabel?.text).toContain('Sold Out');
+
+    const css = `${collectCss(distDir)}\n${html}`;
+    expect(css).toMatch(/--color-accent-hover:\s*#8E442C/i);
+    expect(css).toMatch(/\.small-accent\{[^}]*color:\s*var\(--color-accent-hover\)/);
+    const classNames = (soldOutLabel?.getAttribute('class') ?? '')
+      .split(/\s+/)
+      .filter(Boolean);
+    expect(resolveComputedColor(css, classNames)).toBe('#8E442C');
   });
 
   it('keeps the 4:3 fixture card in a 3:2 media frame with containment', () => {
@@ -125,6 +234,10 @@ describe('/_sandbox/cards/ product cards', () => {
       const slug = card.getAttribute('data-piece-slug');
       const productLink = card.querySelector('.product-card__link, a[href^="/pieces/"]');
       expect(productLink?.getAttribute('href')).toBe(`/pieces/${slug}/`);
+      const imageAlt = productLink?.querySelector('img')?.getAttribute('alt') ?? '';
+      expect(imageAlt).toBe('');
+      const title = productLink?.querySelector('.product-card__title')?.text.trim() ?? '';
+      expect(title.length).toBeGreaterThan(0);
     }
 
     const buyLinks = root

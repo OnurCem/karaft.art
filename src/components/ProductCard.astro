@@ -46,7 +46,7 @@ const similarHref = categoryPagePath(category);
             <Image
               class="product-card__image product-card__image--primary"
               src={primary.src}
-              alt={primary.alt}
+              alt=""
               width={primary.src.width}
               height={primary.src.height}
               fit="contain"
@@ -77,7 +77,7 @@ const similarHref = categoryPagePath(category);
       {priceText ? <span class="product-card__price">{priceText}</span> : null}
       {
         soldOut ? (
-          <span class="small-accent product-card__availability">{availabilityText}</span>
+          <span class="small-accent">{availabilityText}</span>
         ) : (
           <span class="product-card__availability">{availabilityText}</span>
         )
@@ -138,6 +138,7 @@ const similarHref = categoryPagePath(category);
     inset: 0;
     opacity: 0;
     pointer-events: none;
+    background: var(--color-surface);
   }
 
   .product-card__title {
