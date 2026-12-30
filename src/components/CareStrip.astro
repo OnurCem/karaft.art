@@ -1,0 +1,106 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { careStripItems, type CareStripItemId } from '../lib/care-strip';
+
+interface Props {
+  piece: CollectionEntry<'pieces'>;
+}
+
+const { piece } = Astro.props;
+const items = careStripItems(piece.data);
+
+function iconPath(id: CareStripItemId): string {
+  switch (id) {
+    case 'foodSafe':
+      return 'M5 12c0-3.5 3-7 7-7s7 3.5 7 7-3 6-7 6-7-2.5-7-6Zm7-9v2';
+    case 'microwaveSafe':
+      return 'M4 7h16v10H4V7Zm3 3h6v4H7V10Zm9 1.5h1.5M16 13h1.5';
+    case 'dishwasherSafe':
+      return 'M5 8h14v11H5V8Zm2-3h10v3H7V5Zm3 7h4';
+    case 'handmade':
+      return 'M12 21s-6-4.4-6-9a6 6 0 1 1 12 0c0 4.6-6 9-6 9Zm0-7.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z';
+    default: {
+      const exhaustive: never = id;
+      throw new Error(`Unhandled care strip item: ${String(exhaustive)}`);
+    }
+  }
+}
+---
+
+{
+  items.length > 0 ? (
+    <section
+      class="care-strip"
+      data-care-strip
+      data-piece-slug={piece.id}
+      data-care-verified="true"
+      aria-label="Care"
+    >
+      <ul class="care-strip__list">
+        {items.map((item) => (
+          <li class="care-strip__item" data-care-flag={item.id}>
+            <svg
+              class="care-strip__icon"
+              viewBox="0 0 24 24"
+              width="24"
+              height="24"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d={iconPath(item.id)}
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span class="care-strip__label">{item.label}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ) : null
+}
+
+<style>
+  .care-strip {
+    background: var(--color-surface);
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    padding-block: var(--space-6);
+  }
+
+  .care-strip__list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--gap);
+    list-style: none;
+  }
+
+  .care-strip__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .care-strip__icon {
+    flex: none;
+    color: var(--color-accent);
+  }
+
+  .care-strip__label {
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    color: var(--color-text);
+  }
+
+  @media (max-width: 899px) {
+    .care-strip__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

@@ -1,0 +1,141 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import {
+  collectionBrowseLabel,
+  collectionBrowsePath,
+  selectPairsWith,
+} from '../lib/pairs-with';
+import ProductCard from './ProductCard.astro';
+
+interface Props {
+  piece: CollectionEntry<'pieces'>;
+  pieces: CollectionEntry<'pieces'>[];
+}
+
+const { piece, pieces } = Astro.props;
+const selected = selectPairsWith(piece, pieces);
+const headingId = `pairs-with-${piece.id}`;
+---
+
+{
+  selected.length > 0 ? (
+    <section
+      class="pairs-with"
+      data-pairs-with
+      data-piece-slug={piece.id}
+      aria-labelledby={headingId}
+    >
+      <div class="pairs-with__header">
+        <h2 class="pairs-with__title" id={headingId}>
+          Pairs well with
+        </h2>
+        <a class="pairs-with__browse" href={collectionBrowsePath(piece.data.category)}>
+          {collectionBrowseLabel(piece.data.category)}
+        </a>
+      </div>
+      <ul class="pairs-with__row">
+        {selected.map((pair) => (
+          <li
+            class="pairs-with__item"
+            data-pair-slug={pair.id}
+            data-availability={pair.data.availability}
+            data-category={pair.data.category}
+            data-mature={pair.data.mature ? 'true' : 'false'}
+          >
+            <ProductCard piece={pair} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  ) : null
+}
+
+<style>
+  .pairs-with {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+
+  .pairs-with__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  .pairs-with__title {
+    font-family: var(--font-serif);
+    font-size: var(--text-section-title);
+    line-height: var(--leading-section-title);
+    font-weight: 400;
+  }
+
+  .pairs-with__browse {
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    color: var(--color-accent-hover);
+    text-decoration: none;
+  }
+
+  .pairs-with__browse:hover {
+    text-decoration: underline;
+  }
+
+  .pairs-with__row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gap);
+    list-style: none;
+  }
+
+  .pairs-with__item {
+    min-inline-size: 0;
+  }
+
+  @media (max-width: 899px) {
+    .pairs-with__row {
+      display: flex;
+      gap: var(--gap);
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: 0;
+      padding-block-end: var(--space-2);
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .pairs-with__item {
+      flex: 0 0 min(16.5rem, 78%);
+      scroll-snap-align: start;
+      scroll-margin-inline: var(--space-4);
+    }
+  }
+</style>
+
+<script>
+  function revealFocusedPair(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+
+    const item = target.closest('.pairs-with__item');
+    const row = target.closest('.pairs-with__row');
+    if (!(item instanceof HTMLElement) || !(row instanceof HTMLElement)) {
+      return;
+    }
+
+    const itemRect = item.getBoundingClientRect();
+    const rowRect = row.getBoundingClientRect();
+    if (itemRect.left < rowRect.left || itemRect.right > rowRect.right) {
+      item.scrollIntoView({ block: 'nearest', inline: 'start' });
+    }
+  }
+
+  for (const row of document.querySelectorAll('.pairs-with__row')) {
+    row.addEventListener('focusin', revealFocusedPair);
+  }
+</script>
