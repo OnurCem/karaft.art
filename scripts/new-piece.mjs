@@ -8,19 +8,24 @@
  * Usage: npm run new-piece -- <listingId>
  */
 
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parse as parseYaml } from 'yaml';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { z } from 'astro/zod';
 
 export const FIXTURE_SNAPSHOT_RELATIVE_PATH = 'data/fixtures/etsy-snapshot.json';
 export const LIVE_SNAPSHOT_RELATIVE_PATH = 'data/etsy/snapshot.json';
 export const DEFAULT_PIECES_RELATIVE_PATH = 'src/content/pieces';
+export const MAX_SLUG_LENGTH = 60;
 
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
 const DIGIT_ID_PATTERN = /^\d+$/;
 const PLACEHOLDER = 'TODO';
+const PIECE_CATEGORIES = ['mugs', 'cups', 'plates'];
+const IMAGE_ROLES = ['front', 'rim', 'base', 'lifestyle'];
+const KARAFT_ETSY_HOST = 'karaftart.etsy.com';
 
 const CATEGORY_KEYWORDS = [
   { category: 'plates', words: ['saucer', 'saucers', 'plate', 'plates'] },
@@ -30,6 +35,49 @@ const CATEGORY_KEYWORDS = [
 
 /** Etsy taxonomy 1634 is used for plates and saucers in the fixture catalog. */
 const TAXONOMY_CATEGORY_HINTS = new Map([[1634, 'plates']]);
+
+const digitIdSchema = z
+  .union([z.string().regex(/^\d+$/, 'Must be a string of digits'), z.number().int().positive()])
+  .transform((value) => String(value));
+
+/** Mirrors `pieceOverlaySchema` in `src/lib/schemas/overlay.ts` (T-005). */
+export const writtenOverlaySchema = z
+  .object({
+    etsyListingId: digitIdSchema,
+    category: z.enum(PIECE_CATEGORIES),
+    glaze: z.string().min(1),
+    specLine: z.string().min(1),
+    specifications: z
+      .object({
+        capacity: z.string().min(1),
+        clayAndFiring: z.string().min(1),
+        dimensions: z.string().min(1).optional(),
+        weight: z.string().min(1).optional(),
+      })
+      .strict(),
+    care: z
+      .object({
+        foodSafe: z.boolean(),
+        leadFree: z.boolean(),
+        microwaveSafe: z.boolean(),
+        dishwasherSafe: z.boolean(),
+      })
+      .strict(),
+    careVerified: z.boolean().default(false),
+    pairsWith: z.array(z.string().min(1)).default([]),
+    featured: z.boolean().default(false),
+    sortOrder: z.number().int().default(0),
+    mature: z.boolean().default(false),
+    imageRoles: z.record(digitIdSchema, z.enum(IMAGE_ROLES)).optional(),
+    fulfillment: z.enum(['made-to-order']).optional(),
+    etsyShareSaveUrl: z
+      .url()
+      .refine(isKaraftShareSaveUrl, {
+        message: `Must be an https URL on ${KARAFT_ETSY_HOST} without userinfo or a port`,
+      })
+      .optional(),
+  })
+  .strict();
 
 export class NewPieceError extends Error {
   /**
@@ -42,6 +90,41 @@ export class NewPieceError extends Error {
     this.code = options.code ?? 'NEW_PIECE_FAILED';
     this.exitCode = options.exitCode ?? 1;
   }
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isKaraftShareSaveUrl(value) {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' &&
+      url.hostname === KARAFT_ETSY_HOST &&
+      url.username === '' &&
+      url.password === '' &&
+      url.port === ''
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Collapse snapshot text to a single line with no control characters.
+ *
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function normalizeSnapshotText(value) {
+  return String(value ?? '')
+    .replace(/[\u0000-\u001F\u007F-\u009F]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -82,21 +165,45 @@ export function toDigitId(value) {
 }
 
 /**
+ * Cap a slug at `MAX_SLUG_LENGTH`, trimming back to a hyphen boundary.
+ *
+ * @param {string} slug
+ * @returns {string}
+ */
+export function capSlugLength(slug) {
+  if (slug.length <= MAX_SLUG_LENGTH) {
+    return slug;
+  }
+
+  const truncated = slug.slice(0, MAX_SLUG_LENGTH).replace(/-+$/g, '');
+  const boundary = truncated.lastIndexOf('-');
+  const capped = (boundary > 0 ? truncated.slice(0, boundary) : truncated).replace(/-+$/g, '');
+  if (capped === '') {
+    throw new NewPieceError('Could not derive a slug within the 60-character limit.', {
+      code: 'INVALID_SLUG',
+    });
+  }
+  return capped;
+}
+
+/**
  * Lowercase, hyphenated slug derived from the listing title.
  *
  * @param {string} title
  * @returns {string}
  */
 export function slugFromTitle(title) {
-  const slug = title
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+  const slug = capSlugLength(
+    normalizeSnapshotText(title)
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, ''),
+  );
 
   if (slug === '') {
-    throw new NewPieceError(`Could not derive a slug from title "${title}".`, {
+    throw new NewPieceError('Could not derive a slug from the listing title.', {
       code: 'INVALID_SLUG',
     });
   }
@@ -105,11 +212,39 @@ export function slugFromTitle(title) {
 }
 
 /**
+ * Suggest a slug that is unused and still within the length cap.
+ *
+ * @param {string} baseSlug
+ * @param {Iterable<string>} takenSlugs
+ * @returns {string}
+ */
+export function suggestFreeSlug(baseSlug, takenSlugs) {
+  const taken = new Set(takenSlugs);
+  if (!taken.has(baseSlug)) {
+    return baseSlug;
+  }
+
+  for (let index = 2; index < 1000; index += 1) {
+    const suffix = `-${index}`;
+    const budget = MAX_SLUG_LENGTH - suffix.length;
+    const stem = capSlugLength(baseSlug.slice(0, Math.max(budget, 1))).slice(0, budget).replace(/-+$/g, '');
+    const candidate = `${stem}${suffix}`;
+    if (!taken.has(candidate)) {
+      return candidate;
+    }
+  }
+
+  throw new NewPieceError(`Could not suggest a free slug for "${baseSlug}".`, {
+    code: 'SLUG_COLLISION',
+  });
+}
+
+/**
  * @param {string} text
  * @returns {'mugs' | 'cups' | 'plates' | null}
  */
 function categoryFromText(text) {
-  const tokens = text
+  const tokens = normalizeSnapshotText(text)
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
@@ -126,6 +261,7 @@ function categoryFromText(text) {
 /**
  * Category hint from snapshot tags, title, taxonomy_id, and shop_section_id.
  * Tags and title win over taxonomy because 1633 covers both mugs and cups.
+ * Returned source labels never include raw snapshot text.
  *
  * @param {{
  *   listingId: string,
@@ -146,7 +282,7 @@ export function hintCategory(listing) {
     const hinted = categoryFromText(tag);
     if (hinted) {
       category = hinted;
-      sources.push(`tags (${tag})`);
+      sources.push('tags');
       break;
     }
   }
@@ -155,19 +291,19 @@ export function hintCategory(listing) {
     const hinted = categoryFromText(listing.title);
     if (hinted) {
       category = hinted;
-      sources.push(`title (${listing.title})`);
+      sources.push('title');
     }
   }
 
   if (listing.taxonomy_id != null) {
-    sources.push(`taxonomy_id ${listing.taxonomy_id}`);
+    sources.push('taxonomy_id');
     if (!category) {
       category = TAXONOMY_CATEGORY_HINTS.get(listing.taxonomy_id) ?? null;
     }
   }
 
   if (listing.shop_section_id != null && listing.shop_section_id !== '') {
-    sources.push(`shop_section_id ${toDigitId(listing.shop_section_id)}`);
+    sources.push('shop_section_id');
   }
 
   if (!category) {
@@ -289,32 +425,97 @@ export async function readExistingOverlays(piecesDir) {
  * @returns {string}
  */
 export function renderOverlayMarkdown({ listingId, listing, category, sources }) {
-  const title = String(listing.title ?? '');
+  const title = normalizeSnapshotText(listing.title);
   const sourceText = sources.length > 0 ? sources.join(', ') : 'snapshot data';
+  const frontmatter = stringifyYaml(
+    {
+      etsyListingId: listingId,
+      category,
+      glaze: PLACEHOLDER,
+      specLine: PLACEHOLDER,
+      specifications: {
+        capacity: PLACEHOLDER,
+        clayAndFiring: PLACEHOLDER,
+      },
+      care: {
+        foodSafe: false,
+        leadFree: false,
+        microwaveSafe: false,
+        dishwasherSafe: false,
+      },
+      careVerified: false,
+      pairsWith: [],
+      featured: false,
+      sortOrder: 0,
+    },
+    { lineWidth: 0 },
+  ).trimEnd();
 
   return `---
-etsyListingId: "${listingId}"
 # Category hint from ${sourceText}. Confirm before publishing.
-category: ${category}
-glaze: ${PLACEHOLDER}
-specLine: ${PLACEHOLDER}
-specifications:
-  capacity: ${PLACEHOLDER}
-  clayAndFiring: ${PLACEHOLDER}
-care:
-  foodSafe: false
-  leadFree: false
-  microwaveSafe: false
-  dishwasherSafe: false
-careVerified: false
-pairsWith: []
-featured: false
-sortOrder: 0
+${frontmatter}
 # mature: false  # Set by hand. Never derived from Etsy data.
 ---
 
 TODO: write the original story for ${title}. Do not paste the Etsy description.
 `;
+}
+
+/**
+ * Re-parse a written overlay and validate it against the content schema.
+ * The scaffold must never persist `mature`.
+ *
+ * @param {string} raw
+ * @param {string} filename
+ * @returns {z.infer<typeof writtenOverlaySchema>}
+ */
+export function validateWrittenOverlay(raw, filename) {
+  const match = FRONTMATTER_PATTERN.exec(raw);
+  if (!match) {
+    throw new NewPieceError(`Overlay ${filename} is missing YAML frontmatter.`, {
+      code: 'OVERLAY_INVALID',
+    });
+  }
+
+  let parsed;
+  try {
+    parsed = parseYaml(match[1] ?? '');
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new NewPieceError(`Overlay ${filename} YAML is invalid: ${message}`, {
+      code: 'OVERLAY_INVALID',
+    });
+  }
+
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new NewPieceError(`Overlay ${filename} frontmatter must be a YAML mapping.`, {
+      code: 'OVERLAY_INVALID',
+    });
+  }
+
+  if (Object.prototype.hasOwnProperty.call(parsed, 'mature')) {
+    throw new NewPieceError(`Overlay ${filename} must not set mature. Set that flag by hand.`, {
+      code: 'OVERLAY_INVALID',
+    });
+  }
+
+  const result = writtenOverlaySchema.safeParse(parsed);
+  if (!result.success) {
+    const details = result.error.issues
+      .map((issue) => `${issue.path.join('.') || 'overlay'}: ${issue.message}`)
+      .join('; ');
+    throw new NewPieceError(`Overlay ${filename} failed schema validation: ${details}`, {
+      code: 'OVERLAY_INVALID',
+    });
+  }
+
+  if (result.data.careVerified !== false) {
+    throw new NewPieceError(`Overlay ${filename} must keep careVerified: false.`, {
+      code: 'OVERLAY_INVALID',
+    });
+  }
+
+  return result.data;
 }
 
 /**
@@ -324,6 +525,7 @@ TODO: write the original story for ${title}. Do not paste the Etsy description.
  *   piecesDir?: string,
  *   snapshotPath?: string,
  *   env?: NodeJS.ProcessEnv,
+ *   renderOverlay?: typeof renderOverlayMarkdown,
  * }} options
  * @returns {Promise<{ slug: string, filePath: string, listingId: string, category: string }>}
  */
@@ -333,6 +535,7 @@ export async function createPieceOverlay(options) {
   const piecesDir =
     options.piecesDir ?? path.resolve(projectRoot, DEFAULT_PIECES_RELATIVE_PATH);
   const snapshotPath = options.snapshotPath ?? resolveSnapshotPath(projectRoot, options.env);
+  const renderOverlay = options.renderOverlay ?? renderOverlayMarkdown;
 
   const snapshot = readSnapshot(snapshotPath);
   const listing = snapshot.listings.find((entry) => {
@@ -349,7 +552,7 @@ export async function createPieceOverlay(options) {
     });
   }
 
-  if (typeof listing.title !== 'string' || listing.title.trim() === '') {
+  if (typeof listing.title !== 'string' || normalizeSnapshotText(listing.title) === '') {
     throw new NewPieceError(`Listing ID ${listingId} is missing a title in the snapshot.`, {
       code: 'SNAPSHOT_INVALID',
     });
@@ -365,11 +568,13 @@ export async function createPieceOverlay(options) {
   }
 
   const slug = slugFromTitle(listing.title);
+  const takenSlugs = overlays.map((overlay) => overlay.slug);
   const existingForSlug = overlays.find((overlay) => overlay.slug === slug);
   const targetPath = path.join(piecesDir, `${slug}.md`);
   if (existingForSlug || existsSync(targetPath)) {
+    const suggestion = suggestFreeSlug(slug, takenSlugs);
     throw new NewPieceError(
-      `Slug "${slug}" derived from listing ID ${listingId} already exists. Choose a unique slug by hand.`,
+      `Slug "${slug}" derived from listing ID ${listingId} already exists. Suggested free slug: ${suggestion}.`,
       { code: 'SLUG_COLLISION' },
     );
   }
@@ -383,7 +588,7 @@ export async function createPieceOverlay(options) {
       listing.shop_section_id == null ? null : /** @type {string | number} */ (listing.shop_section_id),
   });
 
-  const markdown = renderOverlayMarkdown({
+  const markdown = renderOverlay({
     listingId,
     listing,
     category,
@@ -396,12 +601,27 @@ export async function createPieceOverlay(options) {
     await writeFile(targetPath, markdown, { encoding: 'utf8', flag: 'wx' });
   } catch (error) {
     if (isExistError(error)) {
+      const suggestion = suggestFreeSlug(slug, [...takenSlugs, slug]);
       throw new NewPieceError(
-        `Slug "${slug}" derived from listing ID ${listingId} already exists. Choose a unique slug by hand.`,
+        `Slug "${slug}" derived from listing ID ${listingId} already exists. Suggested free slug: ${suggestion}.`,
         { code: 'SLUG_COLLISION' },
       );
     }
     throw error;
+  }
+
+  try {
+    const written = await readFile(targetPath, 'utf8');
+    validateWrittenOverlay(written, `${slug}.md`);
+  } catch (error) {
+    await rm(targetPath, { force: true });
+    if (error instanceof NewPieceError) {
+      throw error;
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    throw new NewPieceError(`Overlay ${slug}.md failed validation: ${message}`, {
+      code: 'OVERLAY_INVALID',
+    });
   }
 
   return { slug, filePath: targetPath, listingId, category };
