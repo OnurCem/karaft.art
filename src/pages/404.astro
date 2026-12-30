@@ -1,12 +1,96 @@
 ---
+import Button from '../components/Button.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
-
-const title = 'Page not found — Karaft Art';
-const description = 'This page is not on the Karaft Art site.';
+import {
+  NOT_FOUND_COLLECTION_LINKS,
+  NOT_FOUND_DOCUMENT_TITLE,
+  NOT_FOUND_HEADING,
+  NOT_FOUND_HOME_HREF,
+  NOT_FOUND_HOME_LABEL,
+  NOT_FOUND_LEDE,
+  NOT_FOUND_META_DESCRIPTION,
+  NOT_FOUND_SHOP_HREF,
+  NOT_FOUND_SHOP_LABEL,
+} from '../lib/not-found';
 ---
 
-<BaseLayout title={title} description={description} noindex>
-  <h1>This piece isn't here</h1>
-  <p>The page you asked for is not on this site.</p>
-  <p><a href="/">Back to Karaft Art</a></p>
+{/*
+  Static 404. Recovery links are collection routes and the shop URL, so the
+  page still builds when the catalog is empty or every piece is sold out.
+  No canonical: this document is not a public URL to index.
+*/}
+<BaseLayout
+  title={NOT_FOUND_DOCUMENT_TITLE}
+  description={NOT_FOUND_META_DESCRIPTION}
+  noindex
+  canonical={false}
+>
+  <div class="not-found-page" data-not-found-page>
+    <h1>{NOT_FOUND_HEADING}</h1>
+    <p class="not-found-page__lede">{NOT_FOUND_LEDE}</p>
+
+    <nav class="not-found-page__nav" aria-label="Collections">
+      <ul class="not-found-page__list">
+        {
+          NOT_FOUND_COLLECTION_LINKS.map((link) => (
+            <li>
+              <a class="not-found-page__link" href={link.href}>
+                {link.label}
+              </a>
+            </li>
+          ))
+        }
+        <li>
+          <a class="not-found-page__link" href={NOT_FOUND_HOME_HREF}>
+            {NOT_FOUND_HOME_LABEL}
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <Button href={NOT_FOUND_SHOP_HREF} external>
+      {NOT_FOUND_SHOP_LABEL}
+    </Button>
+  </div>
 </BaseLayout>
+
+<style>
+  .not-found-page {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-6);
+    max-inline-size: 42rem;
+  }
+
+  .not-found-page__lede {
+    color: var(--color-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .not-found-page__list {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    list-style: none;
+  }
+
+  .not-found-page__link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--hit-area-min);
+    min-inline-size: var(--hit-area-min);
+    color: var(--color-accent);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    text-decoration: none;
+  }
+
+  .not-found-page__link:hover {
+    color: var(--color-accent-hover);
+    text-decoration: underline;
+  }
+</style>
