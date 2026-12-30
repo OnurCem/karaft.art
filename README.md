@@ -34,4 +34,4 @@ npm run new-piece -- <listingId>
 
 Copy `.env.example` to `.env` when you need Etsy API credentials. Keep real values out of git.
 
-`npm run sync:etsy` fetches the shop catalog through the public Etsy API and writes a build-local snapshot under `data/etsy/` plus media under `data/media/`. Pass `--dry-run` to report without writing. Tests mock every HTTP response and never call the live API.
+`npm run sync:etsy` fetches the shop catalog through the public Etsy API and writes a build-local snapshot under `data/etsy/` plus media under `data/media/`. Pass `--dry-run` to report without writing, recovering, or deleting files. If a swap journal is unreadable, the sync stops with a clear error; run `npm run sync:etsy -- --recover` to inspect backups and staging and restore the previous catalog. `--bootstrap` allows a first run when no snapshot exists but other catalog signs are present. `ETSY_SYNC_REQUEST_BUDGET` caps API, retry, media and redirect requests for one run (default 500). Tests mock every HTTP response and never call the live API.
