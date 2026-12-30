@@ -37,6 +37,7 @@ const COLLECTIONS = [
       { slug: 'synthetic-mature-cup', availability: 'available' },
       { slug: 'pairs-demo-cup', availability: 'available' },
       { slug: 'clay-tumbler', availability: 'available' },
+      { slug: 'sold-out-sort-cup', availability: 'sold-out' },
     ],
   },
   {
@@ -139,6 +140,9 @@ describe('built collection pages', () => {
         breadcrumb?.querySelector('[aria-current="page"]')?.text.trim(),
       ).toBe(collection.breadcrumb);
 
+      expect(
+        root.querySelector('#collection-pieces-heading')?.text.trim(),
+      ).toBe('Pieces');
       expect(root.querySelector('[data-buying-guide]')).toBeTruthy();
       expect(root.querySelectorAll('[data-buying-guide] h3')).toHaveLength(5);
       expect(root.querySelector('[data-faq-accordion] h2')?.text.trim()).toBe(
@@ -250,6 +254,25 @@ describe('built collection pages', () => {
     expect(css).toMatch(
       /\.media-frame\{[^}]*aspect-ratio:\s*var\(--media-aspect\)/,
     );
+  });
+
+  it('does not publish internal collection markdown notes', () => {
+    const notes = [
+      'Mugs intro, buying guide, FAQ questions',
+      "Original draft for Onur's review",
+      'Saucers belong under Plates',
+    ];
+
+    for (const collection of COLLECTIONS) {
+      const { html, root } = readCollection(collection.path);
+      const description =
+        root.querySelector('meta[name="description"]')?.getAttribute('content') ??
+        '';
+      for (const note of notes) {
+        expect(html).not.toContain(note);
+        expect(description).not.toContain(note);
+      }
+    }
   });
 
   it('includes the three collection routes in the sitemap', () => {

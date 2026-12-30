@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const screenshotDir =
-  process.env.COLLECTION_SCREENSHOT_DIR ?? '/opt/cursor/artifacts';
+  process.env.COLLECTION_SCREENSHOT_DIR ?? 'test-results';
 
 const collections = [
   {
@@ -14,7 +14,7 @@ const collections = [
   {
     path: '/cups/',
     heading: 'Handmade stoneware cups',
-    count: '5 pieces',
+    count: '6 pieces',
     nav: 'Cups',
   },
   {

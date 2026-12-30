@@ -52,9 +52,14 @@ const guideEyebrow = collection.buyingGuide.eyebrow;
       </p>
     </div>
 
+    <h2 class="visually-hidden" id="collection-pieces-heading">Pieces</h2>
     {
       pieces.length > 0 ? (
-        <ul class="collection-page__grid" data-collection-grid>
+        <ul
+          class="collection-page__grid"
+          data-collection-grid
+          aria-labelledby="collection-pieces-heading"
+        >
           {pieces.map((piece) => (
             <li>
               <ProductCard piece={piece} />
@@ -171,9 +176,14 @@ const guideEyebrow = collection.buyingGuide.eyebrow;
   }
 
   .collection-page__empty a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--hit-area-min);
+    min-inline-size: var(--hit-area-min);
     color: var(--color-accent);
     text-decoration: underline;
     text-underline-offset: 0.15em;
+    white-space: nowrap;
   }
 
   .collection-page__empty a:hover {

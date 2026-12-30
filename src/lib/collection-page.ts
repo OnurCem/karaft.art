@@ -21,7 +21,6 @@ export async function loadCollectionPage(slug: CollectionSlug) {
       buyingGuide: entry.data.buyingGuide,
       faqs: entry.data.faqs,
       reviewStatus: entry.data.reviewStatus,
-      body: entry.body,
     },
     { production: isKaraftProductionBuild() },
   );

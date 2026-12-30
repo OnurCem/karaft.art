@@ -37,6 +37,7 @@ const filledCopy = {
 describe('sortCollectionPieces', () => {
   it('lists every available piece before every sold-out piece, each group by sortOrder', () => {
     const sorted = sortCollectionPieces([
+      { id: 'sold-out-sort-cup', data: { availability: 'sold-out', sortOrder: 0 } },
       { id: 'olive-dip-mug', data: { availability: 'sold-out', sortOrder: 3 } },
       { id: 'umber-coffee-mug', data: { availability: 'available', sortOrder: 2 } },
       { id: 'speckled-latte-mug', data: { availability: 'available', sortOrder: 1 } },
@@ -47,6 +48,7 @@ describe('sortCollectionPieces', () => {
       'honey-espresso-cup',
       'speckled-latte-mug',
       'umber-coffee-mug',
+      'sold-out-sort-cup',
       'olive-dip-mug',
     ]);
   });
@@ -124,6 +126,18 @@ describe('collection copy gates', () => {
   it('passes a production build when the existing copy has no TODO placeholder', () => {
     expect(() =>
       assertCollectionCopy(filledCopy, { production: true }),
+    ).not.toThrow();
+  });
+
+  it('ignores TODO text that lives only in the unrendered markdown body', () => {
+    expect(() =>
+      assertCollectionCopy(
+        {
+          ...filledCopy,
+          body: 'TODO: internal note that is not rendered on the page.',
+        },
+        { production: true },
+      ),
     ).not.toThrow();
   });
 });

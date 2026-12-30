@@ -102,7 +102,6 @@ export function collectionCopyFields(input: CollectionCopyInput): string[] {
     input.faqHeading ?? '',
     input.buyingGuide?.eyebrow ?? '',
     input.buyingGuide?.heading ?? '',
-    input.body ?? '',
   ];
 
   for (const section of input.buyingGuide?.sections ?? []) {

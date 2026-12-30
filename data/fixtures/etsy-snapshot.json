@@ -641,6 +641,48 @@
       "is_private": false
     },
     {
+      "listing_id": 9000000012,
+      "shop_id": 90000001,
+      "title": "Sold Out Sort Cup",
+      "description": "Synthetic fixture listing for Sold Out Sort Cup. Not a live Etsy listing.",
+      "state": "sold_out",
+      "quantity": 0,
+      "price": {
+        "amount": 2600,
+        "divisor": 100,
+        "currency_code": "USD"
+      },
+      "url": "https://karaftart.etsy.com/listing/9000000012/sold-out-sort-cup",
+      "images": [
+        {
+          "listing_image_id": 9100000121,
+          "rank": 1,
+          "url_fullxfull": "https://example.test/fixtures/9100000121.png",
+          "full_width": 1200,
+          "full_height": 800,
+          "alt_text": null,
+          "hex_code": "A89880",
+          "local_path": "data/fixtures/media/9100000121.png"
+        }
+      ],
+      "videos": [],
+      "item_weight": null,
+      "item_weight_unit": null,
+      "item_length": null,
+      "item_width": null,
+      "item_height": null,
+      "item_dimensions_unit": null,
+      "taxonomy_id": 1633,
+      "shop_section_id": 9002,
+      "tags": [
+        "cup",
+        "stoneware",
+        "synthetic"
+      ],
+      "has_variations": false,
+      "is_private": false
+    },
+    {
       "listing_id": 9000000013,
       "shop_id": 90000001,
       "title": "Pairs Demo Cup",

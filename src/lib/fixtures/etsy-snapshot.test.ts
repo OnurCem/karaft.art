@@ -88,6 +88,7 @@ describe('fixture snapshot and PDF piece overlays', () => {
       'pairs-demo-cup',
       'sage-side-plate',
       'salt-tea-cup',
+      'sold-out-sort-cup',
       'speckled-latte-mug',
       'synthetic-mature-cup',
       'umber-coffee-mug',
