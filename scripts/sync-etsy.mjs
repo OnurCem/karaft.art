@@ -8,7 +8,10 @@
  *
  * Absence from findAllActiveListingsByShop never marks a listing sold out,
  * hidden, or retired. State and quantity come only from the by-ID lookup.
- * A previously published ID is retired only after a confirmed 404.
+ * A previously published ID is retired only after a confirmed 404 from the
+ * individual lookup, or after a definitive nonpublic or private state on a
+ * complete successful scan. Auth errors, 5xx, 429, timeouts and malformed
+ * JSON abort the scan and leave the previous snapshot and media untouched.
  *
  * Credentials come from the environment or the repo-root `.env` file and are
  * never logged.
@@ -26,9 +29,14 @@ export const DEFAULT_SHOP_ID = '38820490';
 export const BATCH_SIZE = 100;
 export const ACTIVE_PAGE_SIZE = 100;
 export const RETRY_CAP = 3;
+export const MIN_RETRY_BACKOFF_MS = 1_000;
+export const MAX_RETRY_BACKOFF_MS = 60_000;
 export const REQUEST_TIMEOUT_MS = 15_000;
 export const MEDIA_ASPECT = 3 / 2;
 export const RATIO_TOLERANCE = 0.01;
+export const MAX_MEDIA_REDIRECTS = 5;
+export const MAX_ACTIVE_PAGES = 50;
+export const KARAFT_ETSY_HOST = 'karaftart.etsy.com';
 
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
 const DIGIT_ID_PATTERN = /^\d+$/;
@@ -92,13 +100,45 @@ export function isAllowedEtsyUrl(value) {
     return false;
   }
 
+  if (parsed.username !== '' || parsed.password !== '' || parsed.port !== '') {
+    return false;
+  }
+
   const host = parsed.hostname.toLowerCase();
   return host === 'etsy.com' || host.endsWith('.etsy.com');
 }
 
 /**
- * Media downloads must use https. Host checks stay separate from listing URLs
- * because Etsy serves images from etsystatic.com.
+ * Production buy links must be https on karaftart.etsy.com with no userinfo
+ * and no port (ADR 0006).
+ *
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isKaraftShareSaveUrl(value) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return false;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return false;
+  }
+
+  return (
+    parsed.protocol === 'https:' &&
+    parsed.hostname === KARAFT_ETSY_HOST &&
+    parsed.username === '' &&
+    parsed.password === '' &&
+    parsed.port === ''
+  );
+}
+
+/**
+ * Media downloads must use https on etsystatic.com or a subdomain.
+ * Userinfo, ports, look-alike hosts and non-https URLs are rejected.
  *
  * @param {unknown} value
  * @returns {boolean}
@@ -115,7 +155,18 @@ export function isAllowedMediaUrl(value) {
     return false;
   }
 
-  return parsed.protocol === 'https:';
+  if (parsed.protocol !== 'https:') {
+    return false;
+  }
+  if (parsed.username !== '' || parsed.password !== '' || parsed.port !== '') {
+    return false;
+  }
+  if (/^https:\/\/[^/?#]*:\d+/i.test(value)) {
+    return false;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  return host === 'etsystatic.com' || host.endsWith('.etsystatic.com');
 }
 
 /**
@@ -169,7 +220,9 @@ export const syncListingSchema = z
   .strictObject({
     listing_id: z.string().regex(DIGIT_ID_PATTERN),
     shop_id: z.string().regex(DIGIT_ID_PATTERN),
-    title: z.string().min(1),
+    title: z
+      .string()
+      .refine((value) => value.trim().length > 0, 'Title must contain non-whitespace characters'),
     description: z.string(),
     state: z.enum(['active', 'sold_out']),
     quantity: z.number().int().nonnegative(),
@@ -375,6 +428,16 @@ export async function readOverlayListingIds(repoRoot) {
     }
     const listingId = /** @type {{ etsyListingId?: unknown }} */ (parsed).etsyListingId;
     ids.push(toDigitId(listingId));
+
+    const shareSaveUrl = /** @type {{ etsyShareSaveUrl?: unknown }} */ (parsed).etsyShareSaveUrl;
+    if (shareSaveUrl != null && shareSaveUrl !== '') {
+      if (!isKaraftShareSaveUrl(shareSaveUrl)) {
+        throw new SyncError(
+          `Overlay ${filename} etsyShareSaveUrl must be an https URL on ${KARAFT_ETSY_HOST} without userinfo or a port.`,
+          { code: 'BUY_LINK_INVALID' },
+        );
+      }
+    }
   }
   return ids;
 }
@@ -444,6 +507,20 @@ export function parseRetryAfterMs(headers) {
 }
 
 /**
+ * Honour Retry-After when present, but never retry immediately.
+ * Retry-After: 0 still waits MIN_RETRY_BACKOFF_MS. Delays are capped.
+ *
+ * @param {number | null} retryAfterMs
+ * @param {number} attempt
+ * @returns {number}
+ */
+export function computeRetryDelayMs(retryAfterMs, attempt) {
+  const fallback = MIN_RETRY_BACKOFF_MS * 2 ** attempt;
+  const requested = retryAfterMs == null ? fallback : retryAfterMs;
+  return Math.min(MAX_RETRY_BACKOFF_MS, Math.max(MIN_RETRY_BACKOFF_MS, requested));
+}
+
+/**
  * @param {object} options
  * @param {typeof fetch} options.fetchImpl
  * @param {string} options.url
@@ -451,6 +528,7 @@ export function parseRetryAfterMs(headers) {
  * @param {number} options.timeoutMs
  * @param {(ms: number) => Promise<void>} options.sleep
  * @param {number} [options.retryCap]
+ * @param {RequestRedirect} [options.redirect]
  * @param {(message: string) => void} options.log
  * @returns {Promise<Response>}
  */
@@ -468,7 +546,7 @@ export async function requestWithRetry(options) {
         method: 'GET',
         headers: options.headers,
         signal: controller.signal,
-        redirect: 'error',
+        redirect: options.redirect ?? 'error',
       });
     } catch (error) {
       clearTimeout(timer);
@@ -496,8 +574,8 @@ export async function requestWithRetry(options) {
     }
 
     const retryAfterMs = parseRetryAfterMs(response.headers);
-    const backoffMs = retryAfterMs ?? 1000 * 2 ** attempt;
-    options.log(`HTTP 429 from Etsy API; waiting ${backoffMs} ms before retry ${attempt + 1}/${retryCap}.`);
+    const backoffMs = computeRetryDelayMs(retryAfterMs, attempt);
+    options.log(`HTTP 429; waiting ${backoffMs} ms before retry ${attempt + 1}/${retryCap}.`);
     await options.sleep(backoffMs);
     attempt += 1;
   }
@@ -616,8 +694,26 @@ export async function discoverActiveListingIds(client, shopId) {
   const ids = [];
   let offset = 0;
   let total = Infinity;
+  let pages = 0;
+  const seenOffsets = new Set();
 
   while (offset < total) {
+    pages += 1;
+    const pageBudget = Number.isFinite(total)
+      ? Math.max(MAX_ACTIVE_PAGES, Math.ceil(total / ACTIVE_PAGE_SIZE) + 2)
+      : MAX_ACTIVE_PAGES;
+    if (pages > pageBudget) {
+      throw new SyncError('Active listing discovery exceeded the pagination guard.', {
+        code: 'INCOMPLETE_PAGE',
+      });
+    }
+    if (seenOffsets.has(offset)) {
+      throw new SyncError('Active listing discovery repeated an offset.', {
+        code: 'INCOMPLETE_PAGE',
+      });
+    }
+    seenOffsets.add(offset);
+
     const response = await etsyGet(client, `/shops/${shopId}/listings/active`, {
       limit: String(ACTIVE_PAGE_SIZE),
       offset: String(offset),
@@ -646,13 +742,30 @@ export async function discoverActiveListingIds(client, shopId) {
       }
     }
 
+    // An empty page is not a successful end of discovery while `count` says
+    // more results remain. Abort the scan so a hole cannot retire or hide
+    // listings. The page budget above stops a stuck non-empty loop.
     if (payload.results.length === 0) {
+      if ([...new Set(ids)].length < total) {
+        throw new SyncError(
+          'Active listing discovery returned an empty page while count says more results remain.',
+          { code: 'INCOMPLETE_PAGE' },
+        );
+      }
       break;
     }
     offset += payload.results.length;
   }
 
-  return [...new Set(ids)];
+  const unique = [...new Set(ids)];
+  if (Number.isFinite(total) && unique.length < total) {
+    throw new SyncError(
+      `Active listing discovery collected ${unique.length} IDs but count is ${total}.`,
+      { code: 'INCOMPLETE_PAGE' },
+    );
+  }
+
+  return unique;
 }
 
 /**
@@ -736,13 +849,10 @@ export function mapApiListing(raw, expectedShopId) {
     );
   }
 
-  if (raw.is_private === true) {
-    throw new SyncError(`Listing ${listingId} is private and cannot be published.`, {
-      code: 'VALIDATION_FAILED',
-    });
-  }
-
   const state = typeof raw.state === 'string' ? raw.state : '';
+  if (raw.is_private === true) {
+    return { kind: 'nonpublic', listingId, state: 'private' };
+  }
   if (NONPUBLIC_STATES.has(state)) {
     return { kind: 'nonpublic', listingId, state };
   }
@@ -872,29 +982,51 @@ function extensionFromUrl(url, fallback) {
  * @param {(message: string) => void} options.log
  */
 async function downloadMediaFile(options) {
-  if (!isAllowedMediaUrl(options.url)) {
-    throw new SyncError(`Media URL must be https: ${safeUrl(String(options.url))}`, {
-      code: 'VALIDATION_FAILED',
+  let currentUrl = options.url;
+
+  for (let hop = 0; hop <= MAX_MEDIA_REDIRECTS; hop += 1) {
+    if (!isAllowedMediaUrl(currentUrl)) {
+      throw new SyncError(
+        `Media URL must be https on etsystatic.com without userinfo or a port: ${safeUrl(String(currentUrl))}`,
+        { code: 'VALIDATION_FAILED' },
+      );
+    }
+
+    const response = await requestWithRetry({
+      fetchImpl: options.fetchImpl,
+      url: currentUrl,
+      timeoutMs: options.timeoutMs,
+      sleep: options.sleep,
+      log: options.log,
+      redirect: 'manual',
     });
+
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location');
+      if (location == null || location.trim() === '') {
+        throw new SyncError('Media download redirect was missing a Location header.', {
+          code: 'MEDIA_DOWNLOAD',
+        });
+      }
+      currentUrl = new URL(location, currentUrl).toString();
+      continue;
+    }
+
+    if (!response.ok) {
+      throw new SyncError(`Media download failed with HTTP ${response.status}.`, {
+        code: 'MEDIA_DOWNLOAD',
+      });
+    }
+
+    const bytes = Buffer.from(await response.arrayBuffer());
+    await mkdir(path.dirname(options.destination), { recursive: true });
+    await writeFile(options.destination, bytes);
+    return;
   }
 
-  const response = await requestWithRetry({
-    fetchImpl: options.fetchImpl,
-    url: options.url,
-    timeoutMs: options.timeoutMs,
-    sleep: options.sleep,
-    log: options.log,
+  throw new SyncError('Media download exceeded the redirect limit.', {
+    code: 'MEDIA_DOWNLOAD',
   });
-
-  if (!response.ok) {
-    throw new SyncError(`Media download failed with HTTP ${response.status}.`, {
-      code: 'MEDIA_DOWNLOAD',
-    });
-  }
-
-  const bytes = Buffer.from(await response.arrayBuffer());
-  await mkdir(path.dirname(options.destination), { recursive: true });
-  await writeFile(options.destination, bytes);
 }
 
 /**
@@ -963,7 +1095,7 @@ async function downloadListingMedia(listings, options) {
  * @param {z.infer<typeof syncListingSchema>[]} listings
  * @param {Set<string>} overlayIds
  */
-export function buildSyncReport(listings, overlayIds) {
+export function buildSyncReport(listings, overlayIds, extras = {}) {
   const listingIds = new Set(listings.map((listing) => listing.listing_id));
   const newListingsWithoutOverlays = listings
     .filter((listing) => !overlayIds.has(listing.listing_id))
@@ -998,6 +1130,8 @@ export function buildSyncReport(listings, overlayIds) {
     listingsMissingAltText,
     unexpectedRatios,
     overlayIdsMissingFromSnapshot,
+    hiddenPrivateListingIds: extras.hiddenPrivateListingIds ?? [],
+    returnedRetiredNonpublic: extras.returnedRetiredNonpublic ?? [],
   };
 }
 
@@ -1032,6 +1166,24 @@ export function printSyncReport(report, log) {
       );
     }
   }
+
+  log('Hidden private listings:');
+  if (report.hiddenPrivateListingIds.length === 0) {
+    log('- none');
+  } else {
+    for (const id of report.hiddenPrivateListingIds) {
+      log(`- ${id}`);
+    }
+  }
+
+  log('Previously retired listings that returned in a nonpublic state:');
+  if (report.returnedRetiredNonpublic.length === 0) {
+    log('- none');
+  } else {
+    for (const entry of report.returnedRetiredNonpublic) {
+      log(`- ${entry.listing_id} (${entry.state})`);
+    }
+  }
 }
 
 /**
@@ -1042,14 +1194,50 @@ export function printSyncReport(report, log) {
  */
 async function promoteStaging(stagingDir, snapshotPath, mediaDir, stagedMediaDir) {
   await mkdir(path.dirname(snapshotPath), { recursive: true });
-  const stagedSnapshot = path.join(stagingDir, 'snapshot.json');
-  const snapshotTemp = `${snapshotPath}.tmp`;
-  await rename(stagedSnapshot, snapshotTemp);
-  await rename(snapshotTemp, snapshotPath);
-
-  await rm(mediaDir, { recursive: true, force: true });
   await mkdir(path.dirname(mediaDir), { recursive: true });
-  await rename(stagedMediaDir, mediaDir);
+
+  const stagedSnapshot = path.join(stagingDir, 'snapshot.json');
+  const snapshotBackup = `${snapshotPath}.bak`;
+  const mediaBackup = `${mediaDir}.bak`;
+  const hadSnapshot = existsSync(snapshotPath);
+  const hadMedia = existsSync(mediaDir);
+
+  await rm(snapshotBackup, { force: true });
+  await rm(mediaBackup, { recursive: true, force: true });
+
+  try {
+    if (hadSnapshot) {
+      await rename(snapshotPath, snapshotBackup);
+    }
+    if (hadMedia) {
+      await rename(mediaDir, mediaBackup);
+    }
+
+    await rename(stagedMediaDir, mediaDir);
+    await rename(stagedSnapshot, snapshotPath);
+  } catch (error) {
+    try {
+      if (existsSync(snapshotPath)) {
+        await rm(snapshotPath, { force: true });
+      }
+      if (existsSync(snapshotBackup)) {
+        await rename(snapshotBackup, snapshotPath);
+      }
+
+      if (existsSync(mediaDir)) {
+        await rm(mediaDir, { recursive: true, force: true });
+      }
+      if (existsSync(mediaBackup)) {
+        await rename(mediaBackup, mediaDir);
+      }
+    } catch {
+      // Keep the original promote error; restore is best-effort.
+    }
+    throw error;
+  }
+
+  await rm(snapshotBackup, { force: true });
+  await rm(mediaBackup, { recursive: true, force: true });
 }
 
 /**
@@ -1108,14 +1296,10 @@ export async function runSync(options = {}) {
     const overlayIds = await readOverlayListingIds(repoRoot);
     const previous = await readPreviousSnapshotIds(snapshotPath);
     const previouslyPublished = new Set(previous.listingIds);
-    const previouslyKnown = new Set([
-      ...previous.listingIds,
-      ...previous.retiredIds,
-      ...overlayIds,
-    ]);
 
-    // MC-02: shop discovery is incomplete, so overlay and previously published
-    // IDs are always fetched by ID. Missing from discovery is not a state change.
+    // MC-02: shop discovery is incomplete, so overlay, archive and previously
+    // published IDs are always fetched by ID. Missing from discovery is not a
+    // state change.
     const requestedIds = [
       ...new Set([
         ...discoveredIds,
@@ -1156,6 +1340,12 @@ export async function runSync(options = {}) {
 
     /** @type {z.infer<typeof syncListingSchema>[]} */
     const listings = [];
+    /** @type {string[]} */
+    const hiddenPrivateListingIds = [];
+    /** @type {{ listing_id: string, state: string }[]} */
+    const returnedRetiredNonpublic = [];
+    const previouslyRetired = new Set(previous.retiredIds);
+
     for (const listingId of requestedIds) {
       const raw = resolved.get(listingId);
       if (!raw) {
@@ -1164,11 +1354,26 @@ export async function runSync(options = {}) {
 
       const mapped = mapApiListing(raw, credentials.shopId);
       if (mapped.kind === 'nonpublic') {
-        if (previouslyKnown.has(listingId) && previouslyPublished.has(listingId)) {
+        if (mapped.state === 'private') {
+          hiddenPrivateListingIds.push(listingId);
+        }
+
+        // ADR 0003 is silent on a retired ID that returns as inactive or
+        // otherwise nonpublic. Keep it out of the live catalog, keep it
+        // retired, and report it. A restored active/sold_out listing is
+        // published again below.
+        if (previouslyRetired.has(listingId)) {
+          retiredIds.push(listingId);
+          returnedRetiredNonpublic.push({ listing_id: listingId, state: mapped.state });
+          continue;
+        }
+
+        if (previouslyPublished.has(listingId)) {
           retiredIds.push(listingId);
           continue;
         }
-        if (overlayIds.includes(listingId) && !previouslyPublished.has(listingId)) {
+
+        if (overlayIds.includes(listingId) && mapped.state !== 'private') {
           throw new SyncError(
             `Overlay listing ${listingId} is in nonpublic state ${mapped.state}.`,
             { code: 'UNVERIFIED_ID' },
@@ -1200,7 +1405,13 @@ export async function runSync(options = {}) {
       retired_listing_ids: [...new Set(retiredIds)],
     });
 
-    const report = buildSyncReport(snapshot.listings, new Set(overlayIds));
+    hiddenPrivateListingIds.sort((left, right) => left.localeCompare(right, 'en'));
+    returnedRetiredNonpublic.sort((left, right) => left.listing_id.localeCompare(right.listing_id, 'en'));
+
+    const report = buildSyncReport(snapshot.listings, new Set(overlayIds), {
+      hiddenPrivateListingIds: [...new Set(hiddenPrivateListingIds)],
+      returnedRetiredNonpublic,
+    });
     printSyncReport(report, log);
 
     if (dryRun) {
