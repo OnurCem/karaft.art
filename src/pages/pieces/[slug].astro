@@ -1,0 +1,354 @@
+---
+import { getCollection, render } from 'astro:content';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import Button from '../../components/Button.astro';
+import CareStrip from '../../components/CareStrip.astro';
+import MediaGallery from '../../components/MediaGallery.astro';
+import PairsWith from '../../components/PairsWith.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  BUY_ON_ETSY_LABEL,
+  ETSY_CHECKOUT_NOTE,
+  VIEW_SIMILAR_LABEL,
+  categoryBreadcrumbName,
+  categoryPath,
+  isPurchasable,
+  productAvailabilityPill,
+  productBuyHref,
+  productCanonicalPath,
+  productDocumentTitle,
+  productMetaDescription,
+  productPriceText,
+  productSpecificationRows,
+  productSubtitle,
+  productTagline,
+} from '../../lib/product-page';
+
+export async function getStaticPaths() {
+  const pieces = await getCollection('pieces');
+  return pieces.map((piece) => ({
+    params: { slug: piece.id },
+    props: { piece, pieces },
+  }));
+}
+
+const { piece, pieces } = Astro.props;
+const { Content } = await render(piece);
+const {
+  title,
+  glaze,
+  category,
+  availability,
+  price,
+  etsyShareSaveUrl,
+  etsyListingId,
+  specifications,
+  mature,
+} = piece.data;
+
+const subtitle = productSubtitle(glaze, specifications.capacity);
+const tagline = productTagline(piece.body ?? '');
+const description = productMetaDescription({ title, tagline, subtitle });
+const canonicalPath = productCanonicalPath(piece.id);
+const priceText = productPriceText(price);
+const pill = productAvailabilityPill(availability);
+const purchasable = isPurchasable(availability);
+const buyHref = purchasable
+  ? productBuyHref(etsyShareSaveUrl, etsyListingId)
+  : null;
+const similarHref = categoryPath(category);
+const specRows = productSpecificationRows(piece.data);
+const soldOut = availability === 'sold-out';
+---
+
+<BaseLayout
+  title={productDocumentTitle(title)}
+  description={description}
+  canonicalPath={canonicalPath}
+  currentNav={category}
+>
+  <article
+    class="product-page"
+    data-product-page
+    data-piece-slug={piece.id}
+    data-availability={availability}
+    data-category={category}
+    data-mature={mature ? 'true' : 'false'}
+    data-care-verified={piece.data.careVerified ? 'true' : 'false'}
+  >
+    <Breadcrumb
+      items={[
+        { name: 'Home', href: '/' },
+        { name: categoryBreadcrumbName(category), href: similarHref },
+        { name: title },
+      ]}
+    />
+
+    <div class="product-page__hero">
+      <div class="product-page__gallery">
+        <MediaGallery piece={piece} />
+      </div>
+
+      <div class="product-page__info">
+        <h1>{title}</h1>
+        <p class="product-page__subtitle" data-product-subtitle>{subtitle}</p>
+
+        <div class="product-page__commerce">
+          {
+            priceText ? (
+              <p
+                class="product-page__price"
+                data-product-price
+                data-currency={price?.currency}
+              >
+                {priceText}
+              </p>
+            ) : null
+          }
+          {
+            soldOut ? (
+              <p class="product-page__sold-out small-accent" data-product-sold-out>
+                Sold Out
+              </p>
+            ) : pill ? (
+              <p class="product-page__pill" data-product-pill>
+                {pill}
+              </p>
+            ) : null
+          }
+        </div>
+
+        <div class="product-page__cta" data-product-cta>
+          {
+            purchasable && buyHref ? (
+              <Button href={buyHref} external class="product-page__cta-button">
+                {BUY_ON_ETSY_LABEL}
+              </Button>
+            ) : (
+              <Button href={similarHref} class="product-page__cta-button">
+                {VIEW_SIMILAR_LABEL}
+              </Button>
+            )
+          }
+        </div>
+
+        {
+          purchasable ? (
+            <p class="product-page__note">{ETSY_CHECKOUT_NOTE}</p>
+          ) : null
+        }
+
+        <hr class="product-page__rule" />
+
+        {
+          tagline ? (
+            <p class="product-page__tagline" data-product-tagline>
+              {tagline}
+            </p>
+          ) : null
+        }
+      </div>
+    </div>
+
+    <div class="product-page__details">
+      <section class="product-page__story" aria-labelledby="story-heading">
+        <h2 id="story-heading">Story & feel</h2>
+        <div class="product-page__story-body">
+          <Content />
+        </div>
+      </section>
+
+      <section class="product-page__specs" aria-labelledby="specs-heading">
+        <h2 id="specs-heading">Specifications</h2>
+        <table class="product-page__table">
+          <tbody>
+            {
+              specRows.map((row) => (
+                <tr>
+                  <th scope="row">{row.label}</th>
+                  <td>{row.value}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <CareStrip piece={piece} />
+
+    <PairsWith piece={piece} pieces={pieces} />
+  </article>
+</BaseLayout>
+
+<style>
+  .product-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+  }
+
+  .product-page__hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+    align-items: start;
+  }
+
+  .product-page__gallery,
+  .product-page__info {
+    min-inline-size: 0;
+  }
+
+  .product-page__info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .product-page h1 {
+    margin: 0;
+  }
+
+  .product-page__subtitle,
+  .product-page__tagline,
+  .product-page__note {
+    color: var(--color-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .product-page__subtitle {
+    margin-block-start: var(--space-3);
+  }
+
+  .product-page__commerce {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-block-start: var(--space-5);
+  }
+
+  .product-page__price {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    font-weight: 600;
+    line-height: var(--leading-body);
+    color: var(--color-text);
+  }
+
+  .product-page__pill {
+    margin: 0;
+    padding-block: var(--space-1);
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-control);
+    background-color: var(--color-stock-bg);
+    color: var(--color-stock-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+  }
+
+  .product-page__sold-out {
+    margin: 0;
+  }
+
+  .product-page__cta {
+    margin-block-start: var(--space-5);
+    inline-size: 100%;
+  }
+
+  .product-page__cta :global(.product-page__cta-button) {
+    inline-size: 100%;
+  }
+
+  .product-page__note {
+    margin-block-start: var(--space-3);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+  }
+
+  .product-page__rule {
+    inline-size: 100%;
+    margin-block-start: var(--space-6);
+    border: 0;
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .product-page__tagline {
+    margin-block-start: var(--space-5);
+  }
+
+  .product-page__details {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  .product-page__story,
+  .product-page__specs {
+    min-inline-size: 0;
+  }
+
+  .product-page__story-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-block-start: var(--space-4);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .product-page__table {
+    inline-size: 100%;
+    margin-block-start: var(--space-4);
+    border-collapse: collapse;
+  }
+
+  .product-page__table th,
+  .product-page__table td {
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+    text-align: start;
+    vertical-align: top;
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+  }
+
+  .product-page__table th {
+    inline-size: 42%;
+    padding-inline-end: var(--space-4);
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .product-page__table td {
+    font-weight: 400;
+    color: var(--color-text);
+  }
+
+  @media (min-width: 900px) {
+    .product-page__hero {
+      grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+      gap: var(--space-8);
+    }
+
+    .product-page__cta {
+      inline-size: auto;
+    }
+
+    .product-page__cta :global(.product-page__cta-button) {
+      inline-size: auto;
+    }
+
+    .product-page__details {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-8);
+    }
+  }
+</style>
