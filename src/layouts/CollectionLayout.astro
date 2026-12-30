@@ -2,6 +2,7 @@
 import type { CollectionEntry } from 'astro:content';
 import Breadcrumb from '../components/Breadcrumb.astro';
 import FaqAccordion from '../components/FaqAccordion.astro';
+import JsonLd from '../components/JsonLd.astro';
 import ProductCard from '../components/ProductCard.astro';
 import BaseLayout from './BaseLayout.astro';
 import {
@@ -13,6 +14,7 @@ import {
 } from '../lib/collection';
 import type { CollectionEntry as CollectionData } from '../lib/schemas/collection';
 import { ETSY_SHOP_URL } from '../lib/site';
+import { faqPageJsonLd } from '../lib/structured-data';
 
 interface Props {
   slug: CollectionSlug;
@@ -27,6 +29,7 @@ const description = collection.intro;
 const countLabel = pieceCountLabel(pieces.length);
 const faqHeading = collectionFaqHeading(slug, collection.faqHeading);
 const guideEyebrow = collection.buyingGuide.eyebrow;
+const faqJsonLd = faqPageJsonLd(collection.faqs);
 ---
 
 <BaseLayout
@@ -35,6 +38,7 @@ const guideEyebrow = collection.buyingGuide.eyebrow;
   canonicalPath={meta.path}
   currentNav={meta.nav}
 >
+  {faqJsonLd ? <JsonLd slot="jsonld" data={faqJsonLd} /> : null}
   <div class="collection-page" data-collection-page={slug}>
     <div class="collection-page__intro">
       <Breadcrumb

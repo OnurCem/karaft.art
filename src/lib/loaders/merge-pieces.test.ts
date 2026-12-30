@@ -315,6 +315,7 @@ describe('field precedence, image roles, and Share & Save URLs', () => {
     expect(latte?.etsyShareSaveUrl).toBe(
       'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
     );
+    expect(latte?.etsyShareSaveVerified).toBe(true);
     expect(latte?.mature).toBe(false);
   });
 
@@ -383,6 +384,7 @@ describe('field precedence, image roles, and Share & Save URLs', () => {
     expect(result.published[0]?.etsyShareSaveUrl).toBe(
       'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
     );
+    expect(result.published[0]?.etsyShareSaveVerified).toBe(false);
   });
 
   it('rejects a seller override that is not on karaftart.etsy.com', () => {

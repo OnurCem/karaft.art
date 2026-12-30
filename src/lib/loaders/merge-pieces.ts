@@ -70,6 +70,11 @@ export interface MergedPiece {
   price: MergedPiecePrice | null;
   etsyUrl: string;
   etsyShareSaveUrl: string;
+  /**
+   * True when the overlay supplied a Share & Save URL. A URL derived from the
+   * API listing URL is a development fallback and is not verified (ADR 0006).
+   */
+  etsyShareSaveVerified: boolean;
   images: MergedPieceImage[];
   video: MergedPieceVideo | null;
 }
@@ -228,6 +233,7 @@ function mergePublishedPiece(
       listingUrl: listing.url,
       overlayUrl: source.overlay.etsyShareSaveUrl,
     }),
+    etsyShareSaveVerified: Boolean(source.overlay.etsyShareSaveUrl),
     images,
     video: mergeVideo(listing, source.filePath, projectRoot),
   };
@@ -328,6 +334,7 @@ export function mergedPieceData(piece: MergedPiece): Record<string, unknown> {
     price: piece.price,
     etsyUrl: piece.etsyUrl,
     etsyShareSaveUrl: piece.etsyShareSaveUrl,
+    etsyShareSaveVerified: piece.etsyShareSaveVerified,
     images: piece.images.map((image) => ({
       listingImageId: image.listingImageId,
       rank: image.rank,
