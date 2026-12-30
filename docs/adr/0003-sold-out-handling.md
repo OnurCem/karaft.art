@@ -1,6 +1,6 @@
 # ADR 0003: Publication states, sold-out pages and retirement
 
-- Status: Accepted (live sold-out API path pending Phase 1, risk R1)
+- Status: Accepted. Update 2026-12-30: the sold-out archive uses the public API-key batch endpoint; no OAuth (R1, R2 closed).
 - Date: 2026-12-30
 - Source: plan rev. 3, section 2 "Sold-out behaviour" and "Field mapping"
 

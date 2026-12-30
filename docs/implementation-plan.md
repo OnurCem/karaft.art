@@ -84,7 +84,7 @@ An incomplete page, failed batch, or ambiguous disappearance makes the sync inco
 
 - The sync keys media by Etsy asset ID and revalidates the source when it changes. Include media content hashes in release change detection. Astro's `<Image />` optimises local images and emits intrinsic dimensions.
 - **Roles** (`front`, `rim`, `base`, `lifestyle`) default to photo rank. Use Etsy image IDs in overlays to pin roles across reordering.
-- Keep the 4:3 frame and contain non-4:3 photos and video at their natural aspect ratios. Report ratio mismatches for editorial review. Render gallery controls only for available media, including the video control only when an active video is present.
+- Keep the 3:2 frame and contain non-3:2 photos and video at their natural aspect ratios. Report ratio mismatches for editorial review. Render gallery controls only for available media, including the video control only when an active video is present.
 - **Alt text:** Etsy's `alt_text` if set, otherwise generated from title + role. The sync reports listings missing alt text.
 - The hero can reuse an available featured piece's lifestyle image. Use Karaft Art's own studio photography for the studio pages and the editorial fallback (see section 8).
 
@@ -174,7 +174,7 @@ Each phase ends with something I can check in the browser at 1440 px and 390 px.
 - `scripts/sync-etsy.mjs` fetches listings and media, validates the complete catalog, and stages the snapshot and media locally. It reports new listings, missing alt text, unexpected ratios and unverified retirements. `--dry-run` reports changes without writing or publishing.
 - Custom content loader merging snapshot and overlay; Zod schemas for `pieces` and `collections` (with `careVerified`, `sortOrder`, `imageRoles`).
 - `npm run new-piece <listingId>`.
-- Until the API key is approved: **8 fixture pieces from the PDF** with generated 4:3 placeholder images, including one sold-out.
+- Until the API key is approved: **8 fixture pieces from the PDF** with generated 3:2 placeholder images, including one sold-out.
 - Collection files for mugs, cups and plates: intros, 5-section buying guides, 4-5 FAQs each. The Mugs copy is from the PDF. **I write original Cups and Plates copy.**
 - **Done when:** `astro check` passes and a throwaway page lists every merged piece with its state.
 

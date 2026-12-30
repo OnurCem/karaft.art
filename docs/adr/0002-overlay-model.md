@@ -18,7 +18,7 @@ Each published piece needs hand-written editorial data that Etsy does not provid
   - `pairsWith`: list of slugs; `featured: boolean`; `sortOrder: number`
   - `imageRoles`: optional map of Etsy image ID to `front | rim | base | lifestyle`; without it roles follow photo rank in that order
   - `fulfillment`: optional verified label (`made-to-order`), only when verified
-  - `etsyShareSaveUrl`: optional seller-supplied Share & Save URL override
+  - `etsyShareSaveUrl`: optional seller-supplied Share & Save URL override; must be an https URL on `karaftart.etsy.com` (ADR 0006)
 - The markdown body is the piece's original story.
 - A listing with no overlay is not published; the sync lists it under "new listings without an overlay". `npm run new-piece <listingId>` scaffolds an overlay from snapshot data (title-based slug, category hint from `taxonomy_id`, `shop_section_id`, `tags`) with `careVerified: false`.
 - An overlay whose listing ID has never been verified in a successful sync blocks publication of that piece and creates no redirect.
