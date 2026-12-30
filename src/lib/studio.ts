@@ -3,7 +3,7 @@ export const STUDIO_PAGE_PATH = '/studio-and-care/';
 export const STUDIO_DOCUMENT_TITLE = 'Studio & care · Karaft Art';
 
 export const STUDIO_META_DESCRIPTION =
-  'How our stoneware takes shape and how to look after the pieces you bring home.';
+  'How our ceramics take shape and how to look after the pieces you bring home.';
 
 export const STUDIO_BREADCRUMB = 'Studio & Care';
 
@@ -11,7 +11,9 @@ export const STUDIO_EYEBROW = 'IZMIR, TURKEY';
 
 export const STUDIO_HEADING = 'Studio & care';
 
-export const STUDIO_LEDE = STUDIO_META_DESCRIPTION;
+/** Hero intro keeps “look after” together with a non-breaking space. */
+export const STUDIO_LEDE =
+  'How our ceramics take shape and how to look\u00A0after the pieces you bring home.';
 
 /**
  * Swap this file when Onur supplies the Studio & Care hero photograph.
@@ -24,14 +26,14 @@ export const STUDIO_HERO_IMAGE_ALT =
 
 /** Exact listing-care sentence required for the Studio & Care page. */
 export const STUDIO_CARE_LISTING_SENTENCE =
-  'Care details for each piece are listed on its Etsy page.';
+  "Check the piece's Etsy page for any care details provided for that piece.";
 
 export const STUDIO_NARRATIVE = [
   {
     id: 'wheel-to-kiln',
     heading: 'From the wheel to the kiln',
     paragraphs: [
-      'Karaft Art is a stoneware studio in Izmir, Turkey. On the wheel, a single form can become a coffee mug, a handleless cup, or a plate with a low, gently lifted rim.',
+      'Karaft Art is a ceramics studio in Izmir, Turkey. On the wheel, a single form can become a coffee mug, a handleless cup, or a plate with a low, gently lifted rim.',
       'Each piece takes shape in stages: throwing, drying, trimming, glazing and firing. Wheel marks and glaze movement remain visible in the finished piece.',
     ],
   },
@@ -39,13 +41,13 @@ export const STUDIO_NARRATIVE = [
     id: 'clay-glaze',
     heading: 'Clay & glaze',
     paragraphs: [
-      'Stoneware clay and glaze are chosen together for each piece. The product specifications name the clay body, firing temperature and glaze.',
+      "Check each piece's specifications for the available details about its clay, firing and glaze.",
       STUDIO_CARE_LISTING_SENTENCE,
     ],
   },
 ] as const;
 
-export const STUDIO_CARE_HEADING = 'Caring for stoneware';
+export const STUDIO_CARE_HEADING = 'Caring for ceramics';
 
 /**
  * The Studio & Care page is static and does not read piece care flags.
@@ -76,9 +78,17 @@ export const STUDIO_FORBIDDEN_CARE_PHRASES = [
   'food contact',
   'food-safe',
   'food safe',
+  'foodsafe',
   'dishwasher',
   'microwave',
   'lead-free',
+  'lead free',
+  'oven safe',
+  'freezer safe',
+  'non-toxic',
+  'warranty',
+  'guarantee',
+  'free returns',
 ] as const;
 
 export function studioCopyFields(): string[] {

@@ -156,6 +156,7 @@ describe('product page helpers', () => {
       {
         label: 'Care',
         value: 'Food safe, Lead-free, Microwave safe, Dishwasher safe',
+        careClaim: true,
       },
     ]);
   });

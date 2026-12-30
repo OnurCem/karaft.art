@@ -83,7 +83,7 @@ describe('built style-guide page', () => {
     }
 
     expect(liveFaq?.innerHTML).toContain(
-      'Are the mugs dishwasher and microwave safe?',
+      'How should I care for a mug?',
     );
 
     const css = `${collectCss(distDir)}\n${readFileSync(styleguideHtmlPath, 'utf8')}`;

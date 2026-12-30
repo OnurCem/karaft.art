@@ -35,7 +35,7 @@ How it works:
 - A **custom Astro content loader** reads the snapshot and the overlay and builds one `pieces` entry per listing that has an overlay. Collection pages, product pages and structured data read only that merged entry.
 - The **slug is the overlay filename**. The Etsy listing ID is a separate frontmatter field. An Etsy title change leaves the route intact.
 - A listing **with no overlay is not published.** The sync prints "new listings without an overlay". `npm run new-piece <listingId>` scaffolds one from API data. This stops half-empty pages and unverified claims going live by accident.
-- Care claims (food safe, lead-free, microwave, dishwasher) are **never inferred from Etsy text.** They come from the overlay and only render when `careVerified: true`.
+- Care claims (food safe, lead-free, microwave, dishwasher) are **never inferred from Etsy text.** They come from the overlay and only render when `careVerified: true`. Production builds also require `careConfirmedBy: owner` and `careConfirmedAt` as an ISO date before those flags or `careVerified: true` may ship.
 - Commit synthetic test data only. Keep raw responses out of repository files, public CI caches and logs. Use a private, replaceable snapshot for operational reuse and report counts and validation failures in CI.
 
 ### How the sync reads Etsy (checked against Etsy's API spec via the Etsy MCP server)

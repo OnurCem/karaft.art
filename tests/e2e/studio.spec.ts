@@ -40,7 +40,7 @@ for (const viewport of [
         page.getByRole('heading', { name: 'Clay & glaze' }),
       ).toBeVisible();
       await expect(
-        page.getByRole('heading', { name: 'Caring for stoneware' }),
+        page.getByRole('heading', { name: 'Caring for ceramics' }),
       ).toBeVisible();
       await expect(page.locator('[data-studio-care-column]')).toHaveCount(3);
       await expect(page.locator('[data-etsy-trademark-notice]')).toContainText(

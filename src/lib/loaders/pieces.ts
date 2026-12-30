@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Loader } from 'astro/loaders';
+import { assertProductionCareConfirmations } from '../care-confirmation';
+import { isKaraftProductionBuild } from '../legal';
 import { mergePieces, mergedPieceData } from './merge-pieces';
 import { readOverlayFiles } from './overlay-files';
 import { readSnapshotFile, resolveSnapshotPath } from './snapshot';
@@ -34,6 +36,12 @@ export function piecesLoader(options: PiecesLoaderOptions = {}): Loader {
       const snapshotPath = resolveSnapshotPath(projectRoot);
       const snapshot = readSnapshotFile(snapshotPath);
       const overlays = await readOverlayFiles(overlayDirectory, projectRoot);
+
+      // Fixture and non-production builds may keep unverified care flags.
+      // Production builds require owner confirmation before those flags ship.
+      if (isKaraftProductionBuild()) {
+        assertProductionCareConfirmations(overlays);
+      }
 
       if (overlays.length === 0) {
         logger.info(`No overlay directory at ${overlayBase}; pieces collection is empty.`);

@@ -15,10 +15,10 @@ buyingGuide:
     - title: Finding a set
       body: For a table that feels related, start with a shared clay or glaze colour and let dinner plates, side plates, and saucers vary in size. Saucers are listed with the plates. Compare dimensions and side views as well as the front photo if you want pieces that stack or sit together.
     - title: Care & availability
-      body: Read the care notes on the individual listing before using the microwave or dishwasher. Avoid sudden temperature changes, give plates room in the dishwasher where approved, and let them cool before rinsing. If you are giving plates as a gift, check the Etsy listing for current availability, dispatch estimates, and shipping to the recipient's address. Purchases happen on Etsy.
+      body: Read the care notes on the individual listing before cleaning the piece. Avoid sudden temperature changes, and let plates cool before rinsing. If you are giving plates as a gift, check the Etsy listing for current availability, dispatch estimates, and shipping to the recipient's address. Purchases happen on Etsy.
 faqs:
-  - question: Are the plates and saucers dishwasher and microwave safe?
-    answer: Check the care notes on the individual Etsy listing. Use the microwave or dishwasher only where the listing confirms suitability, and avoid sudden temperature changes.
+  - question: How should I care for a plate or saucer?
+    answer: Check the care notes on the individual Etsy listing. Follow those notes for that piece, and avoid sudden temperature changes.
   - question: How much does a handmade glaze vary?
     answer: Each plate is glazed by hand, so colour, speckle, and pooling can shift from piece to piece. The listing photos show that plate or saucer. A set may sit close in tone without matching exactly.
   - question: How do I choose the right diameter?

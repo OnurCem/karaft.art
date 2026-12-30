@@ -132,6 +132,11 @@ const ogImageHeight = pieceOg
     data-category={category}
     data-mature={mature ? 'true' : 'false'}
     data-care-verified={piece.data.careVerified ? 'true' : 'false'}
+    data-care-confirmed={
+      piece.data.careConfirmedBy === 'owner' && piece.data.careConfirmedAt
+        ? 'true'
+        : 'false'
+    }
   >
     <Breadcrumb
       items={[
@@ -221,7 +226,7 @@ const ogImageHeight = pieceOg
           <tbody>
             {
               specRows.map((row) => (
-                <tr>
+                <tr data-care-claim={row.careClaim ? 'true' : undefined}>
                   <th scope="row">{row.label}</th>
                   <td>{row.value}</td>
                 </tr>

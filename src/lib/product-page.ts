@@ -16,6 +16,8 @@ export const ETSY_CHECKOUT_NOTE =
 export interface ProductSpecificationRow {
   label: string;
   value: string;
+  /** True for the verified Care row so built tests can isolate care claims. */
+  careClaim?: boolean;
 }
 
 export interface ProductCareSource {
@@ -214,7 +216,7 @@ export function productSpecificationRows(
 
   const careLine = verifiedCareLine(piece);
   if (careLine) {
-    rows.push({ label: 'Care', value: careLine });
+    rows.push({ label: 'Care', value: careLine, careClaim: true });
   }
 
   return rows;

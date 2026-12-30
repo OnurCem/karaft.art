@@ -58,6 +58,8 @@ export function pieceEntrySchema(image: ImageFunction) {
     specifications: specificationsSchema,
     care: careFlagsSchema,
     careVerified: z.boolean(),
+    careConfirmedBy: z.literal('owner').optional(),
+    careConfirmedAt: z.string().min(1).optional(),
     pairsWith: z.array(z.string().min(1)),
     featured: z.boolean(),
     sortOrder: z.number().int(),
