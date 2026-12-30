@@ -9,14 +9,27 @@ import {
 interface Props {
   /** Override the current nav item, for product pages whose category is known. */
   current?: NavId;
+  /** Unique id when more than one header is on the page, such as the sandbox. */
+  menuId?: string;
+  /** Static open state for the component sandbox. Production pages leave this unset. */
+  menuOpen?: boolean;
+  /**
+   * Sandbox specimen: skip the interactive menu script so an open preview
+   * cannot trap focus or mark the rest of the page inert.
+   */
+  preview?: boolean;
 }
 
-const { current } = Astro.props;
+const {
+  current,
+  menuId = 'mobile-menu',
+  menuOpen = false,
+  preview = false,
+} = Astro.props;
 const activeId = currentNavId(Astro.url.pathname, current);
-const menuId = 'mobile-menu';
 ---
 
-<header class="site-header">
+<header class:list={['site-header', preview ? 'site-header--preview' : '']}>
   <div class="site-header__bar">
     <a class="site-header__logo" href="/" aria-label="Karaft Art home">
       Karaft Art
@@ -49,12 +62,17 @@ const menuId = 'mobile-menu';
       <span class="visually-hidden"> (opens in new tab)</span>
     </a>
 
-    <details class="site-header__mobile" data-mobile-menu>
+    <details
+      class="site-header__mobile"
+      data-mobile-menu
+      data-header-preview={preview ? 'true' : undefined}
+      open={menuOpen ? true : undefined}
+    >
       <summary
         class="site-header__toggle"
         aria-controls={menuId}
-        aria-expanded="false"
-        aria-label="Open menu"
+        aria-expanded={menuOpen ? 'true' : 'false'}
+        aria-label={menuOpen ? 'Close menu' : 'Open menu'}
       >
         <span class="site-header__icon site-header__icon--open" aria-hidden="true"></span>
         <span class="site-header__icon site-header__icon--close" aria-hidden="true"></span>
@@ -118,7 +136,7 @@ const menuId = 'mobile-menu';
 
     const menuFocusables = (): HTMLElement[] => [
       summary,
-      ...details.querySelectorAll<HTMLElement>('#mobile-menu a[href]'),
+      ...details.querySelectorAll<HTMLElement>('.site-header__panel a[href]'),
     ];
 
     const syncExpanded = (): void => {
@@ -199,7 +217,7 @@ const menuId = 'mobile-menu';
   }
 
   for (const details of document.querySelectorAll<HTMLDetailsElement>(
-    '[data-mobile-menu]',
+    '[data-mobile-menu]:not([data-header-preview])',
   )) {
     setupMobileMenu(details);
   }
