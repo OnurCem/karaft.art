@@ -1,6 +1,9 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { resolveShareSaveUrl } from '../etsy/share-save';
+import {
+  resolveShareSaveUrl,
+  shareSaveUrlMatchesListingId,
+} from '../etsy/share-save';
 import type { PieceOverlay } from '../schemas/overlay';
 import type { EtsySnapshot, EtsySnapshotListing } from '../schemas/snapshot';
 import { mapAvailability, type PieceAvailability, type AvailabilityLabel } from './availability';
@@ -70,6 +73,11 @@ export interface MergedPiece {
   price: MergedPiecePrice | null;
   etsyUrl: string;
   etsyShareSaveUrl: string;
+  /**
+   * True when the overlay supplied a Share & Save URL. A URL derived from the
+   * API listing URL is a development fallback and is not verified (ADR 0006).
+   */
+  etsyShareSaveVerified: boolean;
   images: MergedPieceImage[];
   video: MergedPieceVideo | null;
 }
@@ -186,6 +194,11 @@ function mergePublishedPiece(
   const overlaySpecs = source.overlay.specifications;
   const dimensions = overlaySpecs.dimensions ?? formatSnapshotDimensions(listing);
   const weight = overlaySpecs.weight ?? formatSnapshotWeight(listing);
+  const etsyShareSaveUrl = resolveShareSaveUrl({
+    listingId: listing.listing_id,
+    listingUrl: listing.url,
+    overlayUrl: source.overlay.etsyShareSaveUrl,
+  });
 
   return {
     slug: source.slug,
@@ -223,11 +236,10 @@ function mergePublishedPiece(
         }
       : null,
     etsyUrl: listing.url,
-    etsyShareSaveUrl: resolveShareSaveUrl({
-      listingId: listing.listing_id,
-      listingUrl: listing.url,
-      overlayUrl: source.overlay.etsyShareSaveUrl,
-    }),
+    etsyShareSaveUrl,
+    etsyShareSaveVerified:
+      Boolean(source.overlay.etsyShareSaveUrl) &&
+      shareSaveUrlMatchesListingId(etsyShareSaveUrl, listing.listing_id),
     images,
     video: mergeVideo(listing, source.filePath, projectRoot),
   };
@@ -328,6 +340,7 @@ export function mergedPieceData(piece: MergedPiece): Record<string, unknown> {
     price: piece.price,
     etsyUrl: piece.etsyUrl,
     etsyShareSaveUrl: piece.etsyShareSaveUrl,
+    etsyShareSaveVerified: piece.etsyShareSaveVerified,
     images: piece.images.map((image) => ({
       listingImageId: image.listingImageId,
       rank: image.rank,

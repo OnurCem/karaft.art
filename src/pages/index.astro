@@ -27,8 +27,10 @@ import {
 } from '../lib/home';
 import { loadHomePage } from '../lib/home-page';
 import { COLLECTION_PAGE_META } from '../lib/collection';
+import { organizationJsonLd } from '../lib/structured-data';
 
 const { hero, collectionCards, kilnPieces } = await loadHomePage();
+const organizationLd = organizationJsonLd(Astro.site);
 ---
 
 <BaseLayout
@@ -46,6 +48,7 @@ const { hero, collectionCards, kilnPieces } = await loadHomePage();
       description: HOME_META_DESCRIPTION,
     }}
   />
+  <JsonLd slot="jsonld" data={organizationLd} />
 
   <div class="home-page" data-home-page>
     <section class="home-hero" data-home-hero aria-labelledby="home-hero-heading">

@@ -73,6 +73,7 @@ export function pieceEntrySchema(image: ImageFunction) {
     price: priceSchema,
     etsyUrl: z.url(),
     etsyShareSaveUrl: shareSaveUrlSchema,
+    etsyShareSaveVerified: z.boolean(),
     images: z.array(
       z.object({
         listingImageId: digitIdSchema,

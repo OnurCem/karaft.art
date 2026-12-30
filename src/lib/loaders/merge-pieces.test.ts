@@ -315,6 +315,7 @@ describe('field precedence, image roles, and Share & Save URLs', () => {
     expect(latte?.etsyShareSaveUrl).toBe(
       'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
     );
+    expect(latte?.etsyShareSaveVerified).toBe(true);
     expect(latte?.mature).toBe(false);
   });
 
@@ -383,6 +384,28 @@ describe('field precedence, image roles, and Share & Save URLs', () => {
     expect(result.published[0]?.etsyShareSaveUrl).toBe(
       'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
     );
+    expect(result.published[0]?.etsyShareSaveVerified).toBe(false);
+  });
+
+  it('treats an overlay Share & Save URL as unverified when its listing ID does not match the piece', () => {
+    const result = mergePieces({
+      snapshot: loadFixtureSnapshot(),
+      overlays: [
+        overlayFrom(
+          'mismatched-share-save',
+          baseOverlay({
+            etsyShareSaveUrl:
+              'https://karaftart.etsy.com/listing/9000000002/umber-coffee-mug',
+          }),
+        ),
+      ],
+      projectRoot,
+    });
+
+    expect(result.published[0]?.etsyShareSaveUrl).toBe(
+      'https://karaftart.etsy.com/listing/9000000002/umber-coffee-mug',
+    );
+    expect(result.published[0]?.etsyShareSaveVerified).toBe(false);
   });
 
   it('rejects a seller override that is not on karaftart.etsy.com', () => {

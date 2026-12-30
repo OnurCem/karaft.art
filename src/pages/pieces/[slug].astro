@@ -1,11 +1,15 @@
 ---
+import { getImage } from 'astro:assets';
 import { getCollection, render } from 'astro:content';
 import Breadcrumb from '../../components/Breadcrumb.astro';
 import Button from '../../components/Button.astro';
 import CareStrip from '../../components/CareStrip.astro';
+import JsonLd from '../../components/JsonLd.astro';
 import MediaGallery from '../../components/MediaGallery.astro';
 import PairsWith from '../../components/PairsWith.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { absoluteSiteUrl, canonicalUrl } from '../../lib/canonical-url';
+import { isKaraftProductionBuild } from '../../lib/legal';
 import {
   BUY_ON_ETSY_LABEL,
   ETSY_CHECKOUT_NOTE,
@@ -23,6 +27,7 @@ import {
   productSubtitle,
   productTagline,
 } from '../../lib/product-page';
+import { productJsonLd } from '../../lib/structured-data';
 
 export async function getStaticPaths() {
   const pieces = await getCollection('pieces');
@@ -41,6 +46,8 @@ const {
   availability,
   price,
   etsyShareSaveUrl,
+  etsyShareSaveVerified,
+  etsyUrl,
   etsyListingId,
   specifications,
   mature,
@@ -59,6 +66,33 @@ const buyHref = purchasable
 const similarHref = categoryPath(category);
 const specRows = productSpecificationRows(piece.data);
 const soldOut = availability === 'sold-out';
+const renderedImages = mature
+  ? []
+  : await Promise.all(
+      piece.data.images.map(async (image) => {
+        const optimized = await getImage({
+          src: image.src,
+          width: image.width ?? image.src.width,
+          height: image.height ?? image.src.height,
+          fit: 'contain',
+        });
+        return absoluteSiteUrl(optimized.src, Astro.site);
+      }),
+    );
+const jsonLd = productJsonLd({
+  title,
+  description,
+  url: canonicalUrl(canonicalPath, Astro.site),
+  images: renderedImages,
+  mature,
+  availability,
+  price,
+  etsyShareSaveUrl,
+  etsyShareSaveVerified,
+  listingUrl: etsyUrl,
+  listingId: etsyListingId,
+  production: isKaraftProductionBuild(),
+});
 ---
 
 <BaseLayout
@@ -67,6 +101,7 @@ const soldOut = availability === 'sold-out';
   canonicalPath={canonicalPath}
   currentNav={category}
 >
+  <JsonLd slot="jsonld" data={jsonLd} />
   <article
     class="product-page"
     data-product-page

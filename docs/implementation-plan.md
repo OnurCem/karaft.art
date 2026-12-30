@@ -227,7 +227,7 @@ Each phase ends with something I can check in the browser at 1440 px and 390 px.
 | D1 | Saucers under Plates | **Decided** (default) |
 | D2 | System font stack, optional self-hosted fonts later | **Decided** (default) |
 | D3 | Currency | Use `price.currency_code` for the displayed listing price. Etsy determines the buyer's final amount. Verify the live currency in Phase 1. |
-| D4 | "Made to order" in structured data | Default `InStock`; revisit if you prefer `PreOrder` |
+| D4 | "Made to order" in structured data | Made-to-order uses `https://schema.org/MadeToOrder`. Available pieces use `InStock`. Accuracy over rich-result eligibility. |
 | D5 | Hosting | **Proposed** — Cloudflare Workers with a private R2 bucket for Astro release bundles and the production record. Choose this or an equivalent host with request-time expiry and private release storage before Phase 8. |
 | D6 | No on-site analytics | **Decided** (default) |
 | D7 | Subtitle and tagline on mobile | **Decided** |

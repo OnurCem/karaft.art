@@ -257,10 +257,9 @@ describe('built product detail pages', () => {
     expect(sitemap).not.toContain('linen-dinner-plate');
   });
 
-  it('does not emit Product JSON-LD on product pages', () => {
+  it('does not fabricate ratings or reviews in product structured data', () => {
     for (const slug of PUBLISHED_SLUGS) {
       const { html } = readPiece(slug);
-      expect(html).not.toContain('"@type":"Product"');
       expect(html).not.toContain('aggregateRating');
       expect(html).not.toContain('"review"');
     }
