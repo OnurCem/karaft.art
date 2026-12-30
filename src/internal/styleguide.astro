@@ -1,0 +1,321 @@
+---
+import '../styles/global.css';
+import Button from '../components/Button.astro';
+
+const colorTokens = [
+  { name: 'Page · Warm Alabaster', token: '--color-bg', value: '#FAF8F5' },
+  { name: 'Surface · Soft Clay', token: '--color-surface', value: '#F2EDE4' },
+  { name: 'Text · Deep Charcoal', token: '--color-text', value: '#1F1D1A' },
+  { name: 'Muted · Warm Stone Gray', token: '--color-muted', value: '#6B655E' },
+  { name: 'Action · Kiln Rust', token: '--color-accent', value: '#A8553A' },
+  { name: 'Action hover · Deep Rust', token: '--color-accent-hover', value: '#8E442C' },
+  { name: 'Divider · Subtle Sand', token: '--color-border', value: '#E4DDD3' },
+  { name: 'On action · White', token: '--color-on-accent', value: '#FFFFFF' },
+  { name: 'Stock text · Olive', token: '--color-stock-text', value: '#4F6047' },
+  { name: 'Stock surface · Pale Olive', token: '--color-stock-bg', value: '#E8ECE2' },
+] as const;
+
+const demoListingHref = 'https://example.com/demo-listing';
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex" />
+    <meta name="generator" content={Astro.generator} />
+    <title>Style guide | Karaft Art</title>
+  </head>
+  <body>
+    <main class="styleguide">
+      <header class="styleguide__intro">
+        <p class="small-accent styleguide__kicker">Karaft Art / Design system</p>
+        <h1>Style guide</h1>
+        <p class="styleguide__lede">
+          Temporary page for PDF p.2 tokens and PDF p.11 button states. Not linked
+          from the site and excluded from search indexing.
+        </p>
+      </header>
+
+      <section class="styleguide__section" aria-labelledby="tokens-heading">
+        <h2 id="tokens-heading">Design tokens</h2>
+        <p class="styleguide__lede">
+          Use warm surfaces, editorial headings, and one clear accent for actions.
+        </p>
+        <ul class="swatches">
+          {
+            colorTokens.map((swatch) => (
+              <li class="swatch">
+                <span
+                  class="swatch__chip"
+                  style={`background: var(${swatch.token});`}
+                  aria-hidden="true"
+                />
+                <span class="swatch__name">{swatch.name}</span>
+                <span class="swatch__value">{swatch.value}</span>
+              </li>
+            ))
+          }
+        </ul>
+
+        <div class="type-layout">
+          <div>
+            <h2>Typography</h2>
+            <p class="type-sample type-sample--serif">Baskerville</p>
+            <p class="styleguide__muted">Regular + italic · fallback Georgia, serif</p>
+            <p class="type-sample type-sample--sans">Avenir Next</p>
+            <p class="styleguide__muted">
+              Regular + Demi Bold · fallback system-ui, sans-serif
+            </p>
+          </div>
+          <div>
+            <h2>Layout &amp; shape</h2>
+            <dl class="spec-list">
+              <div>
+                <dt>Spacing scale</dt>
+                <dd>4, 8, 12, 16, 20, 24, 32, 48, 64, 72, 96 px</dd>
+              </div>
+              <div>
+                <dt>Page gutters</dt>
+                <dd>72 px at 1440 · 20 px at 390</dd>
+              </div>
+              <div>
+                <dt>Grid gaps</dt>
+                <dd>24 px desktop · 16 px mobile</dd>
+              </div>
+              <div>
+                <dt>Corner radii</dt>
+                <dd>0 px media / cards · 2 px controls · 4 px focus</dd>
+              </div>
+              <div>
+                <dt>Controls</dt>
+                <dd>44 px min hit area · 52–56 px primary buttons</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="styleguide__section" aria-labelledby="button-heading">
+        <h2 id="button-heading">Primary action</h2>
+        <p class="styleguide__lede">
+          Default, hover, and keyboard focus from PDF p.11. Hover and focus
+          samples below are frozen so the states can be reviewed without a pointer
+          or keyboard. Live controls underneath use the same component.
+        </p>
+
+        <div class="state-row">
+          <figure class="state" data-button-state="default">
+            <figcaption>Default</figcaption>
+            <Button href={demoListingHref} external>
+              Buy on Etsy ↗
+            </Button>
+          </figure>
+          <figure class="state" data-button-state="hover">
+            <figcaption>Hover</figcaption>
+            <Button href={demoListingHref} external preview="hover">
+              Buy on Etsy ↗
+            </Button>
+          </figure>
+          <figure class="state" data-button-state="focus">
+            <figcaption>Keyboard focus</figcaption>
+            <Button href={demoListingHref} external preview="focus">
+              Buy on Etsy ↗
+            </Button>
+          </figure>
+        </div>
+
+        <div class="live-row">
+          <Button href="/mugs/">Explore the Collection</Button>
+          <Button type="button">Sample button</Button>
+          <Button href={demoListingHref} external>Buy on Etsy ↗</Button>
+        </div>
+      </section>
+
+      <section class="styleguide__section" aria-labelledby="sold-out-heading">
+        <h2 id="sold-out-heading">Sold-out detail action</h2>
+        <p class="small-accent" data-small-accent="sold-out">Sold Out</p>
+        <div class="sold-out-row">
+          <Button href="/mugs/">View Similar</Button>
+          <p class="styleguide__muted">
+            Keep the detail page accessible. Send visitors to the relevant
+            collection to find available pieces.
+          </p>
+        </div>
+      </section>
+
+      <section
+        class="styleguide__section styleguide__section--clay"
+        aria-labelledby="small-accent-heading"
+      >
+        <h2 id="small-accent-heading">Small accent text</h2>
+        <p class="small-accent" data-small-accent="eyebrow">Mug buying guide</p>
+        <p>
+          Small labels on Soft Clay use the darker rust utility so contrast stays
+          at WCAG AA. Primary buttons keep Kiln Rust.
+        </p>
+      </section>
+
+      <section class="styleguide__section" aria-labelledby="mobile-cta-heading">
+        <h2 id="mobile-cta-heading">Full-width mobile action</h2>
+        <p class="styleguide__lede">
+          Product pages use a full-width primary button at 390 px.
+        </p>
+        <div class="full-width-demo">
+          <Button href={demoListingHref} external fullWidth>
+            Buy on Etsy ↗
+          </Button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
+
+<style>
+  .styleguide {
+    gap: var(--space-9);
+  }
+
+  .styleguide__intro,
+  .styleguide__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .styleguide__kicker {
+    margin: 0;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .styleguide__lede,
+  .styleguide__muted {
+    color: var(--color-muted);
+    max-inline-size: 42rem;
+  }
+
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--gap);
+    list-style: none;
+  }
+
+  .swatch {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .swatch__chip {
+    display: block;
+    block-size: 72px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-media);
+  }
+
+  .swatch__name {
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+  }
+
+  .swatch__value {
+    color: var(--color-muted);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+  }
+
+  .type-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-8);
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .type-sample {
+    font-size: var(--text-section-title);
+    line-height: var(--leading-section-title);
+  }
+
+  .type-sample--serif {
+    font-family: var(--font-serif);
+  }
+
+  .type-sample--sans {
+    font-family: var(--font-sans);
+    font-weight: 600;
+  }
+
+  .spec-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .spec-list div {
+    display: grid;
+    grid-template-columns: 10rem 1fr;
+    gap: var(--space-4);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .spec-list dt {
+    font-weight: 600;
+  }
+
+  .spec-list dd {
+    margin: 0;
+    color: var(--color-muted);
+  }
+
+  .state-row,
+  .live-row,
+  .sold-out-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap);
+  }
+
+  .state {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+  }
+
+  .state figcaption {
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    font-weight: 600;
+  }
+
+  .sold-out-row p {
+    max-inline-size: 22rem;
+  }
+
+  .styleguide__section--clay {
+    padding: var(--space-6);
+    background-color: var(--color-surface);
+  }
+
+  .full-width-demo {
+    max-inline-size: 390px;
+  }
+
+  @media (max-width: 899px) {
+    .swatches {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .type-layout,
+    .spec-list div {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
