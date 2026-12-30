@@ -71,7 +71,7 @@ Purpose: trust, process and care guidance.
 1. Header (active: Studio & Care). Breadcrumb `Home / Studio & Care`.
 2. Eyebrow `IZMIR, TURKEY`, H1 `Studio & care`, 3:2 studio photo (every Studio & Care photo uses a 3:2 frame).
 3. Two-column narrative: `From the wheel to the kiln` and `Clay, glaze & food contact` (stacked on mobile).
-4. Soft Clay band `Caring for stoneware`: 3 columns — Dishwasher, Microwave, Everyday care (stacked on mobile).
+4. Soft Clay band `Caring for ceramics`: 3 columns — Everyday care, Cooling, The listing (stacked on mobile).
 5. Footer.
 
 Every screen in this section includes the shared footer, with the trademark notice and the `Terms` and `Privacy` links (`design/components.md` Footer).
