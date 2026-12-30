@@ -1,0 +1,460 @@
+---
+import { getCollection, getEntry } from 'astro:content';
+import Breadcrumb from '../components/Breadcrumb.astro';
+import Button from '../components/Button.astro';
+import CareStrip from '../components/CareStrip.astro';
+import FaqAccordion from '../components/FaqAccordion.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import MediaGallery from '../components/MediaGallery.astro';
+import PairsWith from '../components/PairsWith.astro';
+import ProductCard from '../components/ProductCard.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const pieces = await getCollection('pieces');
+const bySlug = new Map(pieces.map((piece) => [piece.id, piece]));
+
+function requirePiece(slug: string) {
+  const piece = bySlug.get(slug);
+  if (!piece) {
+    throw new Error(`Sandbox fixture is missing published piece ${slug}`);
+  }
+  return piece;
+}
+
+const available = requirePiece('speckled-latte-mug');
+const soldOut = requirePiece('olive-dip-mug');
+const contained = requirePiece('umber-coffee-mug');
+const mugs = await getEntry('collections', 'mugs');
+if (!mugs) {
+  throw new Error('Sandbox fixture is missing the mugs collection');
+}
+
+const buyHref = available.data.etsyShareSaveUrl;
+if (!buyHref) {
+  throw new Error('Sandbox fixture is missing the speckled latte mug Share and Save URL');
+}
+
+const openFaq = mugs.data.faqs[0];
+const closedFaq = mugs.data.faqs[1];
+if (!openFaq || !closedFaq) {
+  throw new Error('Sandbox fixture is missing the first two mug FAQ items');
+}
+---
+
+<BaseLayout
+  title="Component sandbox | Karaft Art"
+  description="Temporary component sandbox for PDF p.11 states, 3:2 media frames, and footer legal-link states."
+  noindex
+>
+  <div class="sandbox">
+    <header class="sandbox__intro">
+      <p class="small-accent sandbox__kicker">Karaft Art / Interface behaviour</p>
+      <h1>Component states</h1>
+      <p class="sandbox__lede">
+        Pointer, keyboard, mobile navigation and product availability from PDF
+        p.11. Hover and focus samples are frozen with a demo attribute so they
+        can be reviewed without a pointer or keyboard. Media frames are 3:2.
+        Not linked from the site and excluded from search indexing.
+      </p>
+      <nav class="sandbox__related" aria-label="Related sandboxes">
+        <a href="/_sandbox/cards/">Product card sandbox →</a>
+        <a href="/_sandbox/gallery/">Media gallery sandbox →</a>
+        <a href="/_sandbox/care-pairs/">Care strip and pairs sandbox →</a>
+      </nav>
+    </header>
+
+    <Breadcrumb
+      items={[
+        { name: 'Home', href: '/' },
+        { name: 'Mugs', href: '/mugs/' },
+        { name: 'Component sandbox' },
+      ]}
+    />
+
+    <div class="sandbox__split">
+      <section class="sandbox__section" aria-labelledby="button-heading">
+        <h2 id="button-heading">Primary action</h2>
+        <p class="sandbox__lede">
+          Default, hover, and keyboard focus. The hover and focus samples use
+          the existing Button preview states.
+        </p>
+        <div class="sandbox__state-row">
+          <figure class="sandbox__state" data-button-state="default">
+            <figcaption>Default</figcaption>
+            <Button href={buyHref} external>Buy on Etsy ↗</Button>
+          </figure>
+          <figure class="sandbox__state" data-button-state="hover">
+            <figcaption>Hover</figcaption>
+            <Button href={buyHref} external preview="hover">Buy on Etsy ↗</Button>
+          </figure>
+          <figure class="sandbox__state" data-button-state="focus">
+            <figcaption>Keyboard focus</figcaption>
+            <Button href={buyHref} external preview="focus">Buy on Etsy ↗</Button>
+          </figure>
+        </div>
+      </section>
+
+      <section class="sandbox__section" aria-labelledby="menu-heading">
+        <h2 id="menu-heading">Mobile menu open</h2>
+        <p class="sandbox__lede">
+          390 px viewport · 56 px menu rows. Open from the header. Keep the
+          studio logo visible and return focus to the menu toggle when the menu
+          closes.
+        </p>
+        <div
+          class="sandbox-mobile-frame"
+          data-sandbox-menu="open"
+          data-demo-state="open"
+        >
+          <Header preview menuOpen menuId="sandbox-mobile-menu" />
+        </div>
+      </section>
+    </div>
+
+    <section class="sandbox__section" aria-labelledby="cards-heading">
+      <h2 id="cards-heading">Gallery &amp; product cards</h2>
+      <p class="sandbox__lede">
+        Default, hover image swap, keyboard focus, and sold out. The hover and
+        focus cards use <code>data-demo-state</code> so the swap and ring stay
+        visible. Sold Out uses Deep Rust. More card fixtures live on the{' '}
+        <a href="/_sandbox/cards/">product card sandbox</a>.
+      </p>
+      <ul class="sandbox__card-grid">
+        <li data-sandbox-card="default" data-demo-state="default">
+          <p class="sandbox__caption">Default</p>
+          <ProductCard piece={available} />
+        </li>
+        <li data-sandbox-card="hover" data-demo-state="hover">
+          <p class="sandbox__caption">Hover · image swaps</p>
+          <ProductCard piece={available} />
+        </li>
+        <li data-sandbox-card="focus" data-demo-state="focus">
+          <p class="sandbox__caption">Keyboard focus</p>
+          <ProductCard piece={available} />
+        </li>
+        <li data-sandbox-card="sold-out" data-demo-state="sold-out">
+          <p class="sandbox__caption">Sold out</p>
+          <ProductCard piece={soldOut} />
+        </li>
+      </ul>
+    </section>
+
+    <section class="sandbox__section" aria-labelledby="media-heading">
+      <h2 id="media-heading">Media frames</h2>
+      <p class="sandbox__lede">
+        Every frame uses the 3:2 media token. The 3:2 fixture fills the frame.
+        The non-3:2 fixture stays whole and centered on Soft Clay. Gallery
+        controls, including a piece with video, are on the{' '}
+        <a href="/_sandbox/gallery/">media gallery sandbox</a>.
+      </p>
+      <div class="sandbox__media-grid">
+        <figure
+          class="sandbox__media"
+          data-sandbox-media="three-two"
+          data-piece-slug={available.id}
+        >
+          <figcaption>3:2 media frame</figcaption>
+          <MediaGallery piece={available} instanceId="sandbox-three-two" />
+        </figure>
+        <figure
+          class="sandbox__media"
+          data-sandbox-media="contained"
+          data-piece-slug={contained.id}
+        >
+          <figcaption>Contained non-3:2 example</figcaption>
+          <MediaGallery piece={contained} instanceId="sandbox-contained" />
+        </figure>
+      </div>
+    </section>
+
+    <div class="sandbox__split">
+      <section class="sandbox__section" aria-labelledby="faq-heading-section">
+        <h2 id="faq-heading-section">FAQ expanded</h2>
+        <p class="sandbox__lede">
+          Closed, open, and keyboard focus on the summary.
+        </p>
+        <div data-sandbox-faq="states">
+          <FaqAccordion
+            heading="Mug FAQ"
+            items={[openFaq, closedFaq]}
+            openIndex={0}
+          />
+        </div>
+        <figure class="sandbox__state" data-sandbox-faq="focus" data-demo-state="focus">
+          <figcaption>Keyboard focus</figcaption>
+          <FaqAccordion items={[closedFaq]} />
+        </figure>
+      </section>
+
+      <section class="sandbox__section" aria-labelledby="focus-heading">
+        <h2 id="focus-heading">Focus &amp; motion</h2>
+        <p class="sandbox__lede">
+          Use the same 2 px charcoal focus ring with a 4 px offset for links,
+          buttons, gallery thumbnails, disclosure controls, and menu buttons.
+          Limit image swapping to pointer hover. Honour reduced motion.
+        </p>
+      </section>
+    </div>
+
+    <section class="sandbox__section" aria-labelledby="sold-out-heading">
+      <h2 id="sold-out-heading">Sold-out detail action</h2>
+      <p class="small-accent" data-small-accent="sold-out">Sold Out</p>
+      <div class="sandbox__sold-out-row">
+        <Button href="/mugs/">View Similar</Button>
+        <p class="sandbox__lede">
+          Keep the detail page accessible. Send visitors to the relevant
+          collection to find available pieces.
+        </p>
+      </div>
+    </section>
+
+    <section class="sandbox__section" aria-labelledby="legal-heading">
+      <h2 id="legal-heading">Footer legal links</h2>
+      <p class="sandbox__lede">
+        Default, hover, keyboard focus, and current page. Hover uses Deep Rust.
+        Current page uses <code>aria-current="page"</code> and demi bold. The
+        live footer at the bottom of this page keeps the default state.
+      </p>
+      <div class="sandbox__legal-grid">
+        <figure
+          class="sandbox__legal"
+          data-legal-state="default"
+          data-demo-state="default"
+        >
+          <figcaption>Default</figcaption>
+          <Footer />
+        </figure>
+        <figure
+          class="sandbox__legal"
+          data-legal-state="hover"
+          data-demo-state="hover"
+        >
+          <figcaption>Hover</figcaption>
+          <Footer />
+        </figure>
+        <figure
+          class="sandbox__legal"
+          data-legal-state="focus"
+          data-demo-state="focus"
+        >
+          <figcaption>Keyboard focus</figcaption>
+          <Footer />
+        </figure>
+        <figure
+          class="sandbox__legal"
+          data-legal-state="current"
+          data-demo-state="current"
+        >
+          <figcaption>Current page</figcaption>
+          <Footer legalCurrent="terms" />
+        </figure>
+      </div>
+    </section>
+
+    <section class="sandbox__section" aria-labelledby="care-heading">
+      <h2 id="care-heading">Care strip</h2>
+      <CareStrip piece={available} />
+    </section>
+
+    <PairsWith piece={available} pieces={pieces} />
+  </div>
+</BaseLayout>
+
+<style>
+  .sandbox {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-9);
+  }
+
+  .sandbox__intro,
+  .sandbox__section,
+  .sandbox__media,
+  .sandbox__legal,
+  .sandbox__state {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .sandbox__kicker {
+    margin: 0;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .sandbox__lede {
+    color: var(--color-muted);
+    max-inline-size: 42rem;
+  }
+
+  .sandbox__related {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-6);
+  }
+
+  .sandbox__related a {
+    color: var(--color-accent-hover);
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+  }
+
+  .sandbox__split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: start;
+  }
+
+  .sandbox__state-row,
+  .sandbox__sold-out-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap);
+  }
+
+  .sandbox__state,
+  .sandbox__media,
+  .sandbox__legal {
+    margin: 0;
+  }
+
+  .sandbox__caption,
+  .sandbox__state figcaption,
+  .sandbox__media figcaption,
+  .sandbox__legal figcaption {
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    font-weight: 600;
+  }
+
+  .sandbox__card-grid,
+  .sandbox__media-grid,
+  .sandbox__legal-grid {
+    display: grid;
+    gap: var(--gap);
+    list-style: none;
+  }
+
+  .sandbox__card-grid > li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .sandbox__card-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .sandbox__media-grid,
+  .sandbox__legal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sandbox__sold-out-row p {
+    max-inline-size: 22rem;
+  }
+
+  .sandbox-mobile-frame {
+    position: relative;
+    inline-size: min(100%, 390px);
+    min-block-size: 28rem;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg);
+  }
+
+  .sandbox__legal,
+  .sandbox [data-demo-state='focus'] {
+    padding: var(--space-4);
+  }
+
+  .sandbox__legal {
+    background: var(--color-surface);
+  }
+
+  /*
+    Static hover and focus specimens. These rules live on the sandbox page
+    only and do not change production component styles.
+  */
+  .sandbox [data-demo-state='hover'] :global(.product-card__image--hover) {
+    opacity: 1;
+  }
+
+  .sandbox [data-demo-state='hover'] :global(.product-card__title) {
+    color: var(--color-accent);
+  }
+
+  .sandbox [data-demo-state='hover'] :global(.product-card__arrow) {
+    opacity: 1;
+  }
+
+  .sandbox [data-demo-state='focus'] :global(.product-card__link),
+  .sandbox [data-demo-state='focus'] :global(.faq__summary),
+  .sandbox [data-demo-state='focus'] :global(.site-footer__legal a[href='/terms/']) {
+    outline: var(--focus-outline-width) solid var(--focus-outline-color);
+    outline-offset: var(--focus-outline-offset);
+    border-radius: var(--radius-focus);
+  }
+
+  .sandbox .sandbox__legal[data-demo-state='hover'] :global(.site-footer__legal a) {
+    color: var(--color-accent-hover);
+  }
+
+  .sandbox__legal :global(.site-footer) {
+    padding: 0;
+  }
+
+  .sandbox__legal :global(.site-footer__columns),
+  .sandbox__legal :global(.site-footer__studio) {
+    display: none;
+  }
+
+  .sandbox__legal :global(.site-footer__bottom) {
+    margin-block-start: 0;
+  }
+
+  .sandbox-mobile-frame :global(.site-header__bar) {
+    display: flex;
+    grid-template-columns: none;
+    min-block-size: 72px;
+  }
+
+  .sandbox-mobile-frame :global(.site-header__logo) {
+    justify-self: auto;
+    font-size: 1.5rem;
+  }
+
+  .sandbox-mobile-frame :global(.site-header__desktop),
+  .sandbox-mobile-frame :global(.site-header__shop--desktop) {
+    display: none;
+  }
+
+  .sandbox-mobile-frame :global(.site-header__mobile) {
+    display: block;
+  }
+
+  @media (max-width: 899px) {
+    .sandbox__split,
+    .sandbox__media-grid,
+    .sandbox__legal-grid,
+    .sandbox__card-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .sandbox__card-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 599px) {
+    .sandbox__card-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

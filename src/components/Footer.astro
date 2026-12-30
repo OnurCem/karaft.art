@@ -8,9 +8,22 @@ import {
   SITE_TAGLINE,
 } from '../lib/site';
 
+interface Props {
+  /**
+   * Sandbox-only current legal page. Production pages leave this unset so the
+   * current path decides `aria-current`.
+   */
+  legalCurrent?: 'terms' | 'privacy';
+}
+
+const { legalCurrent } = Astro.props;
 const pathname = Astro.url.pathname;
-const isTerms = pathname === '/terms/' || pathname.startsWith('/terms/');
-const isPrivacy = pathname === '/privacy/' || pathname.startsWith('/privacy/');
+const isTerms = legalCurrent
+  ? legalCurrent === 'terms'
+  : pathname === '/terms/' || pathname.startsWith('/terms/');
+const isPrivacy = legalCurrent
+  ? legalCurrent === 'privacy'
+  : pathname === '/privacy/' || pathname.startsWith('/privacy/');
 ---
 
 <footer class="site-footer">
