@@ -15,6 +15,7 @@ const EXPECTED_PIECES = [
   { slug: 'sage-side-plate', label: 'Available' },
   { slug: 'salt-tea-cup', label: 'Available' },
   { slug: 'speckled-latte-mug', label: 'Available' },
+  { slug: 'synthetic-mature-cup', label: 'Available' },
   { slug: 'umber-coffee-mug', label: 'Available' },
 ] as const;
 
@@ -33,6 +34,11 @@ describe('/_pieces/ built output', () => {
     }));
 
     expect(listed).toEqual([...EXPECTED_PIECES]);
+    const mature = root.querySelector('[data-piece-slug="synthetic-mature-cup"]');
+    expect(mature?.getAttribute('data-mature')).toBe('true');
+    expect(mature?.querySelector('a')?.getAttribute('href')).toBe(
+      'https://karaftart.etsy.com/listing/9000000010/synthetic-mature-cup',
+    );
     expect(html).not.toContain('linen-dinner-plate');
     expect(html).not.toContain('synthetic-unlisted-cup');
     expect(html).not.toContain('9000000009');

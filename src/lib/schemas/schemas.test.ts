@@ -30,7 +30,7 @@ const validOverlay = {
     '2000002': 'rim',
   },
   fulfillment: 'made-to-order',
-  etsyShareSaveUrl: 'https://example.test/share/1000001',
+  etsyShareSaveUrl: 'https://karaftart.etsy.com/listing/1000001/fixture-mug',
 };
 
 const validListing = {
@@ -102,6 +102,16 @@ describe('piece overlay schema', () => {
   it('accepts a valid overlay', () => {
     const result = pieceOverlaySchema.safeParse(validOverlay);
     expect(result.success).toBe(true);
+    expect(result.data?.mature).toBe(false);
+  });
+
+  it('accepts an overlay with mature set by hand', () => {
+    const result = pieceOverlaySchema.safeParse({
+      ...validOverlay,
+      mature: true,
+    });
+    expect(result.success).toBe(true);
+    expect(result.data?.mature).toBe(true);
   });
 
   it('rejects an overlay without etsyListingId', () => {
@@ -114,6 +124,30 @@ describe('piece overlay schema', () => {
     const result = pieceOverlaySchema.safeParse({
       ...validOverlay,
       category: 'bowls',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects an unknown overlay key such as a misspelled mature flag', () => {
+    const result = pieceOverlaySchema.safeParse({
+      ...validOverlay,
+      matur: true,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a buy-link override that contains userinfo', () => {
+    const result = pieceOverlaySchema.safeParse({
+      ...validOverlay,
+      etsyShareSaveUrl: 'https://evil.example@karaftart.etsy.com/listing/1000001/fixture-mug',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a buy-link override that contains a port', () => {
+    const result = pieceOverlaySchema.safeParse({
+      ...validOverlay,
+      etsyShareSaveUrl: 'https://karaftart.etsy.com:8443/listing/1000001/fixture-mug',
     });
     expect(result.success).toBe(false);
   });

@@ -61,6 +61,7 @@ export function pieceEntrySchema(image: ImageFunction) {
     pairsWith: z.array(z.string().min(1)),
     featured: z.boolean(),
     sortOrder: z.number().int(),
+    mature: z.boolean(),
     fulfillment: fulfillmentLabelSchema.optional(),
     availability: z.enum(PIECE_AVAILABILITIES),
     availabilityLabel: z.enum([

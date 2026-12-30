@@ -4,7 +4,13 @@ export const KARAFT_ETSY_HOST = 'karaftart.etsy.com';
 export function isKaraftShareSaveUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && url.hostname === KARAFT_ETSY_HOST;
+    return (
+      url.protocol === 'https:' &&
+      url.hostname === KARAFT_ETSY_HOST &&
+      url.username === '' &&
+      url.password === '' &&
+      url.port === ''
+    );
   } catch {
     return false;
   }
@@ -27,7 +33,7 @@ export function resolveShareSaveUrl(options: {
   if (options.overlayUrl) {
     if (!isKaraftShareSaveUrl(options.overlayUrl)) {
       throw new Error(
-        `Listing ${options.listingId} field etsyShareSaveUrl: must be an https URL on ${KARAFT_ETSY_HOST}`,
+        `Listing ${options.listingId} field etsyShareSaveUrl: must be an https URL on ${KARAFT_ETSY_HOST} without userinfo or a port`,
       );
     }
     return options.overlayUrl;

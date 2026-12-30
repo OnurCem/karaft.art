@@ -23,6 +23,7 @@ const EXPECTED_PUBLISHED_SLUGS = [
   'sage-side-plate',
   'salt-tea-cup',
   'speckled-latte-mug',
+  'synthetic-mature-cup',
   'umber-coffee-mug',
 ] as const;
 
@@ -173,6 +174,109 @@ describe('availability mapping', () => {
     ).toThrow(/Listing 9000000001 field quantity: active listings must have a positive quantity/);
   });
 
+  it('publishes an active by-ID listing as available with a Buy link even when shop discovery would omit it (MC-02)', async () => {
+    const result = mergePieces({
+      snapshot: loadFixtureSnapshot(),
+      overlays: await loadFixtureOverlays(),
+      projectRoot,
+    });
+    const mature = result.published.find((piece) => piece.slug === 'synthetic-mature-cup');
+
+    expect(mature?.etsyListingId).toBe('9000000010');
+    expect(mature?.availability).toBe('available');
+    expect(mature?.availabilityLabel).toBe('Available');
+    expect(mature?.quantity).toBeGreaterThan(0);
+    expect(mature?.etsyShareSaveUrl).toBe(
+      'https://karaftart.etsy.com/listing/9000000010/synthetic-mature-cup',
+    );
+    expect(mature?.mature).toBe(true);
+  });
+
+  it('applies existing publication rules if the MC-02 listing later becomes sold out, private, or retired', async () => {
+    const overlays = await loadFixtureOverlays();
+
+    const soldOutSnapshot = cloneSnapshot(loadFixtureSnapshot());
+    const soldOutListing = soldOutSnapshot.listings.find(
+      (entry) => entry.listing_id === '9000000010',
+    );
+    expect(soldOutListing).toBeDefined();
+    if (!soldOutListing) {
+      throw new Error('Fixture listing 9000000010 is missing.');
+    }
+    soldOutListing.state = 'sold_out';
+    soldOutListing.quantity = 0;
+    const soldOut = mergePieces({
+      snapshot: soldOutSnapshot,
+      overlays,
+      projectRoot,
+    }).published.find((piece) => piece.slug === 'synthetic-mature-cup');
+    expect(soldOut?.availabilityLabel).toBe('Sold Out');
+
+    const privateSnapshot = cloneSnapshot(loadFixtureSnapshot());
+    const privateListing = privateSnapshot.listings.find(
+      (entry) => entry.listing_id === '9000000010',
+    );
+    expect(privateListing).toBeDefined();
+    if (!privateListing) {
+      throw new Error('Fixture listing 9000000010 is missing.');
+    }
+    privateListing.is_private = true;
+    const privateResult = mergePieces({
+      snapshot: privateSnapshot,
+      overlays,
+      projectRoot,
+    });
+    expect(privateResult.published.map((piece) => piece.slug)).not.toContain(
+      'synthetic-mature-cup',
+    );
+    expect(privateResult.unpublished).toContainEqual({
+      listingId: '9000000010',
+      slug: 'synthetic-mature-cup',
+      reason: 'private',
+    });
+
+    const retiredSnapshot = cloneSnapshot(loadFixtureSnapshot());
+    retiredSnapshot.listings = retiredSnapshot.listings.filter(
+      (entry) => entry.listing_id !== '9000000010',
+    );
+    retiredSnapshot.retired_listing_ids = [
+      ...retiredSnapshot.retired_listing_ids,
+      '9000000010',
+    ];
+    const retiredResult = mergePieces({
+      snapshot: retiredSnapshot,
+      overlays,
+      projectRoot,
+    });
+    expect(retiredResult.published.map((piece) => piece.slug)).not.toContain(
+      'synthetic-mature-cup',
+    );
+    expect(retiredResult.unpublished).toContainEqual({
+      listingId: '9000000010',
+      slug: 'synthetic-mature-cup',
+      reason: 'retired',
+    });
+  });
+
+  it('does not derive mature from snapshot tags or titles', async () => {
+    const snapshot = cloneSnapshot(loadFixtureSnapshot());
+    const listing = snapshot.listings.find((entry) => entry.listing_id === '9000000005');
+    expect(listing).toBeDefined();
+    if (!listing) {
+      throw new Error('Fixture listing 9000000005 is missing.');
+    }
+    listing.tags = [...(listing.tags ?? []), 'mature'];
+    listing.title = 'Handmade Ceramic Funny Title';
+
+    const result = mergePieces({
+      snapshot,
+      overlays: await loadFixtureOverlays(),
+      projectRoot,
+    });
+    const salt = result.published.find((piece) => piece.slug === 'salt-tea-cup');
+    expect(salt?.mature).toBe(false);
+  });
+
   it('maps a verified made-to-order overlay', async () => {
     const result = mergePieces({
       snapshot: loadFixtureSnapshot(),
@@ -208,6 +312,7 @@ describe('field precedence, image roles, and Share & Save URLs', () => {
     expect(latte?.etsyShareSaveUrl).toBe(
       'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
     );
+    expect(latte?.mature).toBe(false);
   });
 
   it('defaults image roles by rank and honours overrides keyed by Etsy image ID', async () => {
@@ -286,6 +391,42 @@ describe('field precedence, image roles, and Share & Save URLs', () => {
             'bad-share-save',
             baseOverlay({
               etsyShareSaveUrl: 'https://www.etsy.com/listing/9000000001/speckled-latte-mug',
+            }),
+          ),
+        ],
+        projectRoot,
+      }),
+    ).toThrow(/etsyShareSaveUrl/);
+  });
+
+  it('rejects a seller override that contains userinfo', () => {
+    expect(() =>
+      mergePieces({
+        snapshot: loadFixtureSnapshot(),
+        overlays: [
+          overlayFrom(
+            'userinfo-share-save',
+            baseOverlay({
+              etsyShareSaveUrl:
+                'https://evil.example@karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+            }),
+          ),
+        ],
+        projectRoot,
+      }),
+    ).toThrow(/etsyShareSaveUrl/);
+  });
+
+  it('rejects a seller override that contains a port', () => {
+    expect(() =>
+      mergePieces({
+        snapshot: loadFixtureSnapshot(),
+        overlays: [
+          overlayFrom(
+            'port-share-save',
+            baseOverlay({
+              etsyShareSaveUrl:
+                'https://karaftart.etsy.com:8443/listing/9000000001/speckled-latte-mug',
             }),
           ),
         ],

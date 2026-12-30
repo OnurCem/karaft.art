@@ -62,6 +62,7 @@ export interface MergedPiece {
   pairsWith: string[];
   featured: boolean;
   sortOrder: number;
+  mature: boolean;
   fulfillment?: PieceOverlay['fulfillment'];
   availability: PieceAvailability;
   availabilityLabel: AvailabilityLabel;
@@ -208,6 +209,7 @@ function mergePublishedPiece(
     pairsWith: source.overlay.pairsWith,
     featured: source.overlay.featured,
     sortOrder: source.overlay.sortOrder,
+    mature: source.overlay.mature,
     ...(source.overlay.fulfillment ? { fulfillment: source.overlay.fulfillment } : {}),
     availability: availability.availability,
     availabilityLabel: availability.availabilityLabel,
@@ -318,6 +320,7 @@ export function mergedPieceData(piece: MergedPiece): Record<string, unknown> {
     pairsWith: piece.pairsWith,
     featured: piece.featured,
     sortOrder: piece.sortOrder,
+    mature: piece.mature,
     ...(piece.fulfillment ? { fulfillment: piece.fulfillment } : {}),
     availability: piece.availability,
     availabilityLabel: piece.availabilityLabel,

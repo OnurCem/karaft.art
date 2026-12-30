@@ -43,6 +43,7 @@ const pieces = (await getCollection('pieces')).sort((left, right) =>
                 data-listing-id={piece.data.etsyListingId}
                 data-availability={piece.data.availability}
                 data-availability-label={piece.data.availabilityLabel}
+                data-mature={piece.data.mature ? 'true' : 'false'}
               >
                 {cover && (
                   <div class="pieces-debug__frame">
@@ -64,6 +65,7 @@ const pieces = (await getCollection('pieces')).sort((left, right) =>
                     {piece.data.category}
                     {' · '}
                     {piece.id}
+                    {piece.data.mature ? ' · mature' : ''}
                   </p>
                   <p>
                     Listing {piece.data.etsyListingId}
