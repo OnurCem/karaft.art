@@ -16,6 +16,7 @@ import {
   LEGAL_NAME_PLACEHOLDER,
 } from '../src/lib/legal';
 import type { EtsySnapshot } from '../src/lib/schemas/snapshot';
+import { APPROVED_CONTACT_EMAIL } from '../src/lib/site';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixtureSnapshotPath = path.join(repoRoot, 'data/fixtures/etsy-snapshot.json');
@@ -33,6 +34,11 @@ const PUBLIC_OUTPUTS = [
 ] as const;
 
 const BUILD_TIMEOUT_MS = 120_000;
+/**
+ * Reserved .invalid fixture address. It can never become the approved
+ * contact, so production-build copies stay independent of mailto allowlisting.
+ */
+const PRODUCTION_LEGAL_FIXTURE_EMAIL = 'production-fixture@karaft.invalid';
 
 const tempDirs: string[] = [];
 
@@ -77,7 +83,7 @@ async function approveLegalCopy(projectDir: string): Promise<void> {
     const original = await readFile(filePath, 'utf8');
     const approved = original
       .replace('approval: pending', 'approval: approved')
-      .replaceAll(CONTACT_EMAIL_PLACEHOLDER, 'studio@example.test')
+      .replaceAll(CONTACT_EMAIL_PLACEHOLDER, PRODUCTION_LEGAL_FIXTURE_EMAIL)
       .replaceAll(LEGAL_NAME_PLACEHOLDER, 'Karaft Art')
       .replaceAll(HOSTING_PROVIDER_PLACEHOLDER, 'Example Hosting');
     await writeFile(filePath, approved);
@@ -238,6 +244,11 @@ function assertInternalOutput(outDir: string): void {
 }
 
 describe('production builds exclude internal pages', () => {
+  it('uses a reserved legal fixture address that cannot become the approved contact', () => {
+    expect(PRODUCTION_LEGAL_FIXTURE_EMAIL.endsWith('.invalid')).toBe(true);
+    expect(APPROVED_CONTACT_EMAIL).not.toBe(PRODUCTION_LEGAL_FIXTURE_EMAIL);
+  });
+
   it(
     'still fails while the legal copy is pending',
     async () => {

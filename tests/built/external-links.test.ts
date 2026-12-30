@@ -287,12 +287,12 @@ describe('built pages external-link scan', () => {
         ? []
         : [`mailto:${APPROVED_CONTACT_EMAIL}`],
     );
-    expect(isAllowedExternalHref('mailto:studio@example.test', 'index.html')).toBe(
-      ALLOWED_MAILTO_HREFS.includes('mailto:studio@example.test'),
-    );
+    expect(
+      isAllowedExternalHref('mailto:scanner-negative@karaft.invalid', 'index.html'),
+    ).toBe(false);
     expect(
       isAllowedExternalHref(
-        `mailto:${APPROVED_CONTACT_EMAIL || 'studio@example.test'}?subject=hello`,
+        'mailto:scanner-negative@karaft.invalid?subject=hello',
         'index.html',
       ),
     ).toBe(false);
