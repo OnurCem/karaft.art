@@ -19,6 +19,16 @@ export {
   type CollectionEntry,
   type CollectionReviewStatus,
 } from './collection';
+export {
+  LEGAL_APPROVAL_STATUSES,
+  LEGAL_SLUGS,
+  legalApprovalStatusSchema,
+  legalSchema,
+  legalSlugSchema,
+  type LegalApprovalStatus,
+  type LegalEntry,
+  type LegalSlug,
+} from './legal';
 export { pieceOverlaySchema, type PieceOverlay } from './overlay';
 export { pieceEntrySchema, type PieceEntryData } from './piece';
 export {

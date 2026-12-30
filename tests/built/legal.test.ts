@@ -1,0 +1,140 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parse } from 'node-html-parser';
+import { describe, expect, it } from 'vitest';
+import { LEGAL_DRAFT_NOTICE } from '../../src/lib/legal';
+import { ETSY_TRADEMARK_NOTICE, SITE_LOCATION_LINE } from '../../src/lib/site';
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../..');
+const distDir = join(repoRoot, 'dist');
+
+function collectHtmlFiles(directory: string): string[] {
+  const files: string[] = [];
+
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...collectHtmlFiles(path));
+      continue;
+    }
+    if (entry.name.endsWith('.html')) {
+      files.push(path);
+    }
+  }
+
+  return files.sort();
+}
+
+function readDistHtml(relativePath: string): string {
+  return readFileSync(join(distDir, relativePath), 'utf8');
+}
+
+describe('built legal pages', () => {
+  const htmlFiles = collectHtmlFiles(distDir);
+
+  it('builds /terms/ and /privacy/ with one H1 each', () => {
+    const terms = parse(readDistHtml('terms/index.html'));
+    const privacy = parse(readDistHtml('privacy/index.html'));
+
+    expect(terms.querySelectorAll('h1')).toHaveLength(1);
+    expect(privacy.querySelectorAll('h1')).toHaveLength(1);
+    expect(terms.querySelector('h1')?.text.trim()).toBe('Terms of use');
+    expect(privacy.querySelector('h1')?.text.trim()).toBe('Privacy policy');
+    expect(terms.querySelector('title')?.text.trim()).toBe(
+      'Terms of use — Karaft Art',
+    );
+    expect(privacy.querySelector('title')?.text.trim()).toBe(
+      'Privacy policy — Karaft Art',
+    );
+  });
+
+  it('shows the last-updated line, draft notice, and breadcrumb on each legal page', () => {
+    for (const relativePath of ['terms/index.html', 'privacy/index.html']) {
+      const root = parse(readDistHtml(relativePath));
+      const time = root.querySelector('time[datetime]');
+      expect(time?.getAttribute('datetime')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(root.text).toContain('Last updated');
+      expect(root.querySelector('[data-legal-draft-notice]')?.text.trim()).toBe(
+        LEGAL_DRAFT_NOTICE,
+      );
+      expect(root.querySelector('nav[aria-label="Breadcrumb"]')).toBeTruthy();
+      expect(root.querySelectorAll('.legal-prose h2').length).toBeGreaterThan(0);
+      expect(root.querySelector('.legal-prose')?.text).toContain(
+        ETSY_TRADEMARK_NOTICE,
+      );
+    }
+  });
+
+  it('links Terms and Privacy from every built page footer, including 404', () => {
+    expect(htmlFiles.some((file) => file.endsWith('404.html'))).toBe(true);
+    expect(htmlFiles.some((file) => file.endsWith('terms/index.html'))).toBe(
+      true,
+    );
+    expect(htmlFiles.some((file) => file.endsWith('privacy/index.html'))).toBe(
+      true,
+    );
+
+    for (const file of htmlFiles) {
+      const page = relative(distDir, file);
+      const root = parse(readFileSync(file, 'utf8'));
+      const footer = root.querySelector('footer');
+      const bottom = footer?.querySelector('.site-footer__bottom');
+      const studio = bottom?.querySelector('.site-footer__studio');
+      const legalNav = footer?.querySelector('nav[aria-label="Legal"]');
+      const terms = legalNav?.querySelector('a[href="/terms/"]');
+      const privacy = legalNav?.querySelector('a[href="/privacy/"]');
+
+      expect(footer, `${page} is missing a footer`).toBeTruthy();
+      expect(studio?.text.trim()).toBe(SITE_LOCATION_LINE);
+      expect(legalNav, `${page} is missing the Legal nav`).toBeTruthy();
+      expect(terms?.text.trim()).toBe('Terms');
+      expect(privacy?.text.trim()).toBe('Privacy');
+
+      const bottomHtml = bottom?.innerHTML ?? '';
+      expect(bottomHtml.indexOf('site-footer__studio')).toBeGreaterThan(-1);
+      expect(bottomHtml.indexOf('aria-label="Legal"')).toBeGreaterThan(
+        bottomHtml.indexOf('site-footer__studio'),
+      );
+    }
+  });
+
+  it('marks the current legal page footer link with aria-current="page"', () => {
+    const terms = parse(readDistHtml('terms/index.html'));
+    const privacy = parse(readDistHtml('privacy/index.html'));
+    const home = parse(readDistHtml('index.html'));
+
+    expect(
+      terms
+        .querySelector('nav[aria-label="Legal"] a[href="/terms/"]')
+        ?.getAttribute('aria-current'),
+    ).toBe('page');
+    expect(
+      terms
+        .querySelector('nav[aria-label="Legal"] a[href="/privacy/"]')
+        ?.getAttribute('aria-current'),
+    ).toBeUndefined();
+
+    expect(
+      privacy
+        .querySelector('nav[aria-label="Legal"] a[href="/privacy/"]')
+        ?.getAttribute('aria-current'),
+    ).toBe('page');
+    expect(
+      privacy
+        .querySelector('nav[aria-label="Legal"] a[href="/terms/"]')
+        ?.getAttribute('aria-current'),
+    ).toBeUndefined();
+
+    expect(
+      home
+        .querySelector('nav[aria-label="Legal"] a[href="/terms/"]')
+        ?.getAttribute('aria-current'),
+    ).toBeUndefined();
+    expect(
+      home
+        .querySelector('nav[aria-label="Legal"] a[href="/privacy/"]')
+        ?.getAttribute('aria-current'),
+    ).toBeUndefined();
+  });
+});

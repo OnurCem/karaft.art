@@ -1,0 +1,178 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import Breadcrumb from '../components/Breadcrumb.astro';
+import {
+  LEGAL_DRAFT_NOTICE,
+  LEGAL_PAGE_META,
+  formatLegalDate,
+  shouldShowLegalDraftNotice,
+} from '../lib/legal';
+import type { LegalApprovalStatus, LegalSlug } from '../lib/schemas/legal';
+
+interface Props {
+  slug: LegalSlug;
+  title: string;
+  description: string;
+  lastUpdated: string;
+  approval: LegalApprovalStatus;
+  body: string;
+}
+
+const { slug, title, description, lastUpdated, approval, body } = Astro.props;
+const meta = LEGAL_PAGE_META[slug];
+const showDraftNotice = shouldShowLegalDraftNotice({
+  slug,
+  body,
+  lastUpdated,
+  approval,
+});
+const formattedDate = formatLegalDate(lastUpdated);
+---
+
+<BaseLayout
+  title={`${title} — Karaft Art`}
+  description={description}
+  canonicalPath={meta.path}
+>
+  <article class="legal-page">
+    <Breadcrumb
+      items={[
+        { name: 'Home', href: '/' },
+        { name: meta.breadcrumb },
+      ]}
+    />
+
+    <h1>{title}</h1>
+
+    <p class="legal-page__updated">
+      Last updated <time datetime={lastUpdated}>{formattedDate}</time>
+    </p>
+
+    {
+      showDraftNotice ? (
+        <p class="legal-page__draft" data-legal-draft-notice>
+          {LEGAL_DRAFT_NOTICE}
+        </p>
+      ) : null
+    }
+
+    <div class="legal-prose prose">
+      <slot />
+    </div>
+
+    <p class="legal-page__related">
+      <a href={meta.otherHref}>{meta.otherLabel}</a>
+    </p>
+  </article>
+</BaseLayout>
+
+<style>
+  .legal-page {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    background-color: var(--color-bg);
+  }
+
+  .legal-page h1 {
+    margin-block-start: var(--space-6);
+  }
+
+  .legal-page__updated {
+    margin-block-start: var(--space-4);
+    color: var(--color-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .legal-page__draft {
+    margin-block-start: var(--space-7);
+    padding: var(--space-4);
+    inline-size: min(100%, 68ch);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .legal-prose {
+    margin-block-start: var(--space-7);
+    max-inline-size: min(100%, 68ch);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    overflow-wrap: anywhere;
+  }
+
+  .legal-page__draft + .legal-prose {
+    margin-block-start: var(--space-7);
+  }
+
+  .legal-prose :global(p),
+  .legal-prose :global(ul),
+  .legal-prose :global(ol) {
+    margin-block-start: var(--space-4);
+  }
+
+  .legal-prose :global(> :first-child) {
+    margin-block-start: 0;
+  }
+
+  .legal-prose :global(h2) {
+    margin-block-start: var(--space-8);
+    margin-block-end: var(--space-4);
+    font-family: var(--font-serif);
+    font-size: var(--text-card-title);
+    font-weight: 400;
+    line-height: var(--leading-card-title);
+  }
+
+  .legal-prose :global(h3) {
+    margin-block-start: var(--space-6);
+    margin-block-end: var(--space-4);
+    font-family: var(--font-sans);
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.75rem;
+  }
+
+  .legal-prose :global(ul),
+  .legal-prose :global(ol) {
+    padding-inline-start: var(--space-6);
+  }
+
+  .legal-prose :global(a) {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    overflow-wrap: anywhere;
+  }
+
+  .legal-prose :global(a:hover) {
+    color: var(--color-accent-hover);
+  }
+
+  .legal-page__related {
+    margin-block-start: var(--space-8);
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--color-border);
+    inline-size: min(100%, 68ch);
+  }
+
+  .legal-page__related a {
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .legal-page__related a:hover {
+    color: var(--color-accent-hover);
+  }
+</style>
