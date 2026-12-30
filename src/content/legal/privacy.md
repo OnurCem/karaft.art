@@ -5,7 +5,7 @@ lastUpdated: "2026-12-30"
 approval: pending
 ---
 
-This page describes how karaft.art handles information. karaft.art is the website of Karaft Art, a handmade ceramics studio in Izmir, Turkey. The text is a draft for the studio owner's approval. It is not legal advice.
+This page describes how karaft.art handles information. karaft.art is the website of Karaft Art, a handmade ceramics studio in Izmir, Turkey.
 
 ## About this website
 
@@ -25,7 +25,7 @@ Purchases happen on Etsy, under Etsy's terms and Etsy's privacy policy. When you
 
 ## Share & Save
 
-Some links from this site to karaftart.etsy.com are Etsy Share & Save links.
+Links from this site to karaftart.etsy.com are Etsy Share & Save links. Etsy uses them to record visits and purchases that come from this site, and Karaft Art can see statistics on those visits and purchases in its Etsy account.
 
 ## Other sites
 
@@ -43,4 +43,4 @@ The studio may update this page. The last-updated date at the top shows when the
 
 ## Contact
 
-Questions about privacy on this website: [CONTACT EMAIL PENDING]
+Questions about privacy on this website, including requests about your personal data: [CONTACT EMAIL PENDING]

@@ -58,11 +58,28 @@ describe('built legal pages', () => {
       expect(root.querySelector('[data-legal-draft-notice]')?.text.trim()).toBe(
         LEGAL_DRAFT_NOTICE,
       );
-      expect(root.querySelector('nav[aria-label="Breadcrumb"]')).toBeTruthy();
+      const breadcrumb = root.querySelector('nav[aria-label="Breadcrumb"]');
+      expect(breadcrumb).toBeTruthy();
+      expect(root.querySelector('article.legal-page nav[aria-label="Breadcrumb"]')).toBeNull();
       expect(root.querySelectorAll('.legal-prose h2').length).toBeGreaterThan(0);
       expect(root.querySelector('.legal-prose')?.text).toContain(
         ETSY_TRADEMARK_NOTICE,
       );
+    }
+  });
+
+  it('renders the shared header on both legal pages with no active main-nav item', () => {
+    for (const relativePath of ['terms/index.html', 'privacy/index.html']) {
+      const root = parse(readDistHtml(relativePath));
+      const header = root.querySelector('header.site-header');
+      expect(header, `${relativePath} is missing the site header`).toBeTruthy();
+      expect(
+        header?.querySelector('a[aria-label="Karaft Art home"]'),
+      ).toBeTruthy();
+      expect(header?.querySelector('nav[aria-label="Primary"]')).toBeTruthy();
+      expect(
+        header?.querySelectorAll('nav[aria-label="Primary"] a[aria-current="page"]'),
+      ).toHaveLength(0);
     }
   });
 

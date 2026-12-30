@@ -34,7 +34,7 @@ const formattedDate = formatLegalDate(lastUpdated);
   description={description}
   canonicalPath={meta.path}
 >
-  <article class="legal-page">
+  <div class="legal-shell">
     <Breadcrumb
       items={[
         { name: 'Home', href: '/' },
@@ -42,31 +42,40 @@ const formattedDate = formatLegalDate(lastUpdated);
       ]}
     />
 
-    <h1>{title}</h1>
+    <article class="legal-page">
+      <h1>{title}</h1>
 
-    <p class="legal-page__updated">
-      Last updated <time datetime={lastUpdated}>{formattedDate}</time>
-    </p>
+      <p class="legal-page__updated">
+        Last updated <time datetime={lastUpdated}>{formattedDate}</time>
+      </p>
 
-    {
-      showDraftNotice ? (
-        <p class="legal-page__draft" data-legal-draft-notice>
-          {LEGAL_DRAFT_NOTICE}
-        </p>
-      ) : null
-    }
+      {
+        showDraftNotice ? (
+          <p class="legal-page__draft" data-legal-draft-notice>
+            {LEGAL_DRAFT_NOTICE}
+          </p>
+        ) : null
+      }
 
-    <div class="legal-prose prose">
-      <slot />
-    </div>
+      <div class="legal-prose prose">
+        <slot />
+      </div>
 
-    <p class="legal-page__related">
-      <a href={meta.otherHref}>{meta.otherLabel}</a>
-    </p>
-  </article>
+      <p class="legal-page__related">
+        <a href={meta.otherHref}>{meta.otherLabel}</a>
+      </p>
+    </article>
+  </div>
 </BaseLayout>
 
 <style>
+  .legal-shell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    background-color: var(--color-bg);
+  }
+
   .legal-page {
     display: flex;
     flex-direction: column;
@@ -156,6 +165,10 @@ const formattedDate = formatLegalDate(lastUpdated);
     color: var(--color-accent-hover);
   }
 
+  .legal-prose :global(a:focus-visible) {
+    outline-offset: 2px;
+  }
+
   .legal-page__related {
     margin-block-start: var(--space-8);
     padding-block-start: var(--space-6);
@@ -164,6 +177,10 @@ const formattedDate = formatLegalDate(lastUpdated);
   }
 
   .legal-page__related a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--hit-area-min);
+    min-inline-size: var(--hit-area-min);
     color: var(--color-text);
     font-family: var(--font-sans);
     font-size: var(--text-body);

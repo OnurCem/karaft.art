@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONTACT_EMAIL_PLACEHOLDER,
+  LEGAL_NAME_PLACEHOLDER,
   assertLegalPage,
+  findLegalPendingPlaceholders,
   formatLegalDate,
   isKaraftProductionBuild,
   shouldShowLegalDraftNotice,
@@ -29,6 +31,23 @@ describe('legal production flag', () => {
   });
 });
 
+describe('legal pending placeholders', () => {
+  it('finds the known placeholders and altered bracketed PENDING variants', () => {
+    expect(
+      findLegalPendingPlaceholders(
+        `Contact ${CONTACT_EMAIL_PLACEHOLDER} and ${LEGAL_NAME_PLACEHOLDER}`,
+      ),
+    ).toEqual([CONTACT_EMAIL_PLACEHOLDER, LEGAL_NAME_PLACEHOLDER]);
+    expect(findLegalPendingPlaceholders('Write to [contact email pending].')).toEqual(
+      ['[contact email pending]'],
+    );
+    expect(findLegalPendingPlaceholders('Name: [Legal Name Pending]')).toEqual([
+      '[Legal Name Pending]',
+    ]);
+    expect(findLegalPendingPlaceholders('Ready for launch.')).toEqual([]);
+  });
+});
+
 describe('legal page build gates', () => {
   it('always fails on empty content or a missing last-updated date', () => {
     expect(() =>
@@ -42,26 +61,35 @@ describe('legal page build gates', () => {
     ).toThrow(/missing a last-updated date/);
   });
 
-  it('lets CI and preview builds pass with pending approval and the contact placeholder', () => {
+  it('lets CI and preview builds pass with pending approval and placeholders', () => {
     expect(() =>
       assertLegalPage(
         {
           ...filledPage,
           approval: 'pending',
-          body: `Contact: ${CONTACT_EMAIL_PLACEHOLDER}`,
+          body: `Contact: ${CONTACT_EMAIL_PLACEHOLDER}. Provider: ${LEGAL_NAME_PLACEHOLDER}.`,
         },
         { production: false },
       ),
     ).not.toThrow();
   });
 
-  it('fails production builds on pending approval or the contact placeholder', () => {
+  it('passes a production build when the copy is approved and no placeholders remain', () => {
+    expect(() =>
+      assertLegalPage(filledPage, { production: true }),
+    ).not.toThrow();
+  });
+
+  it('fails production builds on pending approval', () => {
     expect(() =>
       assertLegalPage(
         { ...filledPage, approval: 'pending' },
         { production: true },
       ),
     ).toThrow(/not approved for production/);
+  });
+
+  it('fails production builds on the contact placeholder', () => {
     expect(() =>
       assertLegalPage(
         {
@@ -70,10 +98,43 @@ describe('legal page build gates', () => {
         },
         { production: true },
       ),
-    ).toThrow(/contact placeholder/);
+    ).toThrow(/pending placeholder/);
   });
 
-  it('shows the draft notice until the copy is approved and the placeholder is gone', () => {
+  it('fails production builds on the legal-name placeholder', () => {
+    expect(() =>
+      assertLegalPage(
+        {
+          ...filledPage,
+          body: `Provider: ${LEGAL_NAME_PLACEHOLDER}`,
+        },
+        { production: true },
+      ),
+    ).toThrow(/LEGAL NAME PENDING/);
+  });
+
+  it('fails production builds on altered bracketed PENDING variants', () => {
+    expect(() =>
+      assertLegalPage(
+        {
+          ...filledPage,
+          body: 'Contact: [contact email pending]',
+        },
+        { production: true },
+      ),
+    ).toThrow(/contact email pending/i);
+    expect(() =>
+      assertLegalPage(
+        {
+          ...filledPage,
+          body: 'Provider: [legal-name pending]',
+        },
+        { production: true },
+      ),
+    ).toThrow(/legal-name pending/i);
+  });
+
+  it('shows the draft notice until the copy is approved and placeholders are gone', () => {
     expect(
       shouldShowLegalDraftNotice({
         ...filledPage,
@@ -84,6 +145,12 @@ describe('legal page build gates', () => {
       shouldShowLegalDraftNotice({
         ...filledPage,
         body: CONTACT_EMAIL_PLACEHOLDER,
+      }),
+    ).toBe(true);
+    expect(
+      shouldShowLegalDraftNotice({
+        ...filledPage,
+        body: LEGAL_NAME_PLACEHOLDER,
       }),
     ).toBe(true);
     expect(shouldShowLegalDraftNotice(filledPage)).toBe(false);
