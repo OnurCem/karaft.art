@@ -11,7 +11,13 @@ export {
   pieceCategorySchema,
   publishedListingStateSchema,
 } from './ids';
-export { collectionSchema, type CollectionEntry } from './collection';
+export {
+  COLLECTION_REVIEW_STATUSES,
+  collectionReviewStatusSchema,
+  collectionSchema,
+  type CollectionEntry,
+  type CollectionReviewStatus,
+} from './collection';
 export { pieceOverlaySchema, type PieceOverlay } from './overlay';
 export {
   etsySnapshotListingSchema,

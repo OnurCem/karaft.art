@@ -148,4 +148,20 @@ describe('collection schema', () => {
     const result = collectionSchema.safeParse(validCollection);
     expect(result.success).toBe(true);
   });
+
+  it('accepts a collection marked pending owner review', () => {
+    const result = collectionSchema.safeParse({
+      ...validCollection,
+      reviewStatus: 'pending-owner-review',
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects an unknown review status', () => {
+    const result = collectionSchema.safeParse({
+      ...validCollection,
+      reviewStatus: 'needs-rewrite',
+    });
+    expect(result.success).toBe(false);
+  });
 });
