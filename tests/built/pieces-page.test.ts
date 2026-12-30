@@ -9,9 +9,11 @@ const piecesHtmlPath = path.join(projectRoot, 'dist/_pieces/index.html');
 const sitemapPath = path.join(projectRoot, 'dist/sitemap-0.xml');
 
 const EXPECTED_PIECES = [
+  { slug: 'clay-tumbler', label: 'Available' },
   { slug: 'honey-espresso-cup', label: 'Made to Order' },
   { slug: 'oat-stoneware-saucer', label: 'Sold Out' },
   { slug: 'olive-dip-mug', label: 'Sold Out' },
+  { slug: 'pairs-demo-cup', label: 'Available' },
   { slug: 'sage-side-plate', label: 'Available' },
   { slug: 'salt-tea-cup', label: 'Available' },
   { slug: 'speckled-latte-mug', label: 'Available' },

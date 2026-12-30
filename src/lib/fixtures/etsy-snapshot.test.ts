@@ -78,12 +78,14 @@ describe('fixture snapshot and PDF piece overlays', () => {
     expect(snapshot.listings.length).toBeGreaterThan(0);
   });
 
-  it('includes eight PDF piece overlays and the mature fixture overlay', () => {
+  it('includes eight PDF piece overlays and the synthetic fixture overlays', () => {
     expect(overlays.map((overlay) => overlay.slug)).toEqual([
+      'clay-tumbler',
       'honey-espresso-cup',
       'linen-dinner-plate',
       'oat-stoneware-saucer',
       'olive-dip-mug',
+      'pairs-demo-cup',
       'sage-side-plate',
       'salt-tea-cup',
       'speckled-latte-mug',

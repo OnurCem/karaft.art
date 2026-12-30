@@ -1,0 +1,101 @@
+---
+import { getCollection } from 'astro:content';
+import CareStrip from '../components/CareStrip.astro';
+import PairsWith from '../components/PairsWith.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const pieces = await getCollection('pieces');
+const bySlug = new Map(pieces.map((entry) => [entry.id, entry]));
+
+function requirePiece(slug: string) {
+  const piece = bySlug.get(slug);
+  if (!piece) {
+    throw new Error(`Sandbox care/pairs fixture is missing published piece ${slug}`);
+  }
+  return piece;
+}
+
+const verified = requirePiece('speckled-latte-mug');
+const unverified = requirePiece('pairs-demo-cup');
+const emptyPairs = requirePiece('clay-tumbler');
+---
+
+<BaseLayout
+  title="Care strip and pairs sandbox | Karaft Art"
+  description="Temporary CareStrip and PairsWith sandbox for verified care flags, unverified pieces, and sold-out pair top-up."
+  noindex
+>
+  <div class="care-pairs-sandbox">
+    <header class="care-pairs-sandbox__intro">
+      <p class="small-accent care-pairs-sandbox__kicker">Karaft Art / Components</p>
+      <h1>Care strip and pairs</h1>
+      <p class="care-pairs-sandbox__lede">
+        Temporary sandbox for CareStrip and PairsWith. Care flags render only
+        when a piece is verified. Pairs well with skips sold-out listings and
+        tops up from the same category without mature pieces. Not linked from
+        the site and excluded from search indexing.
+      </p>
+    </header>
+
+    <section
+      class="care-pairs-sandbox__block"
+      data-sandbox-care="verified"
+      data-piece-slug={verified.id}
+    >
+      <h2>Verified care</h2>
+      <CareStrip piece={verified} />
+    </section>
+
+    <section
+      class="care-pairs-sandbox__block"
+      data-sandbox-care="unverified"
+      data-piece-slug={unverified.id}
+    >
+      <h2>Unverified care</h2>
+      <CareStrip piece={unverified} />
+    </section>
+
+    <section
+      class="care-pairs-sandbox__block"
+      data-sandbox-pairs="sold-out-top-up"
+      data-piece-slug={unverified.id}
+    >
+      <PairsWith piece={unverified} pieces={pieces} />
+    </section>
+
+    <section
+      class="care-pairs-sandbox__block"
+      data-sandbox-pairs="empty"
+      data-piece-slug={emptyPairs.id}
+    >
+      <h2>Empty pairs</h2>
+      <PairsWith piece={emptyPairs} pieces={pieces} />
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .care-pairs-sandbox {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+  }
+
+  .care-pairs-sandbox__intro,
+  .care-pairs-sandbox__block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .care-pairs-sandbox__kicker {
+    margin: 0;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .care-pairs-sandbox__lede {
+    color: var(--color-muted);
+    max-inline-size: 42rem;
+  }
+</style>

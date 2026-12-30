@@ -17,9 +17,11 @@ const fixtureSnapshotPath = path.join(projectRoot, 'data/fixtures/etsy-snapshot.
 const overlayDir = path.join(projectRoot, 'src/content/pieces');
 
 const EXPECTED_PUBLISHED_SLUGS = [
+  'clay-tumbler',
   'honey-espresso-cup',
   'oat-stoneware-saucer',
   'olive-dip-mug',
+  'pairs-demo-cup',
   'sage-side-plate',
   'salt-tea-cup',
   'speckled-latte-mug',

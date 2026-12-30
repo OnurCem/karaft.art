@@ -28,6 +28,10 @@ function internalPages() {
           pattern: '/_sandbox/gallery',
           entrypoint: './src/internal/sandbox-gallery.astro',
         });
+        injectRoute({
+          pattern: '/_sandbox/care-pairs',
+          entrypoint: './src/internal/sandbox-care-pairs.astro',
+        });
       },
     },
   };
