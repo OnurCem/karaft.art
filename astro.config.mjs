@@ -21,6 +21,10 @@ function internalPages() {
           entrypoint: './src/internal/pieces.astro',
         });
         injectRoute({
+          pattern: '/_sandbox/cards',
+          entrypoint: './src/internal/sandbox-cards.astro',
+        });
+        injectRoute({
           pattern: '/_sandbox/gallery',
           entrypoint: './src/internal/sandbox-gallery.astro',
         });

@@ -1,0 +1,88 @@
+---
+import { getCollection } from 'astro:content';
+import ProductCard from '../components/ProductCard.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const pieces = await getCollection('pieces');
+const bySlug = new Map(pieces.map((piece) => [piece.id, piece]));
+
+function requirePiece(slug: string) {
+  const piece = bySlug.get(slug);
+  if (!piece) {
+    throw new Error(`Sandbox card fixture is missing published piece ${slug}`);
+  }
+  return piece;
+}
+
+const available = requirePiece('speckled-latte-mug');
+const soldOut = requirePiece('olive-dip-mug');
+const fourThree = requirePiece('umber-coffee-mug');
+---
+
+<BaseLayout
+  title="Product card sandbox | Karaft Art"
+  description="Temporary ProductCard sandbox for available, sold-out, and 4:3 fixture cards."
+  noindex
+>
+  <div class="card-sandbox">
+    <header class="card-sandbox__intro">
+      <p class="small-accent card-sandbox__kicker">Karaft Art / Components</p>
+      <h1>Product cards</h1>
+      <p class="card-sandbox__lede">
+        Temporary sandbox for ProductCard states: an available piece, a
+        sold-out piece, and the 4:3 fixture photo contained in a 3:2 frame.
+        Not linked from the site and excluded from search indexing.
+      </p>
+    </header>
+
+    <ul class="card-sandbox__grid">
+      <li data-sandbox-card="available">
+        <ProductCard piece={available} />
+      </li>
+      <li data-sandbox-card="sold-out">
+        <ProductCard piece={soldOut} />
+      </li>
+      <li data-sandbox-card="four-three">
+        <ProductCard piece={fourThree} />
+      </li>
+    </ul>
+  </div>
+</BaseLayout>
+
+<style>
+  .card-sandbox {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+  }
+
+  .card-sandbox__intro {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .card-sandbox__kicker {
+    margin: 0;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .card-sandbox__lede {
+    color: var(--color-muted);
+    max-inline-size: 42rem;
+  }
+
+  .card-sandbox__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gap);
+    list-style: none;
+  }
+
+  @media (max-width: 899px) {
+    .card-sandbox__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>
