@@ -1,46 +1,28 @@
 ---
 title: Privacy policy
-description: How karaft.art handles information, including cookies, hosting logs, and visits to Etsy.
-lastUpdated: "2026-12-30"
+description: How karaft.art handles information, including hosting logs and visits to Etsy.
+lastUpdated: "2027-01-01"
 approval: pending
 ---
 
-This page describes how karaft.art handles information. karaft.art is the website of Karaft Art, a handmade ceramics studio in Izmir, Turkey.
+## Data controller
 
-## About this website
+Nazlı Şenel, trading as Karaft Art, is the data controller for karaft.art.
 
-karaft.art is a static showcase of handmade ceramics by Karaft Art. The site presents the studio and its pieces. It has no cart, checkout, user accounts, newsletter, or contact form.
+## Cookies, analytics, and tracking
 
-## No cookies, analytics, or tracking
+This website itself does not set cookies. It does not use analytics, pixels, forms, accounts, or other tracking tools. The hosting provider may set cookies that are necessary to deliver and secure the site.
 
-This website does not use cookies. It does not use analytics, pixels, or other tracking tools.
+## Third-party services
 
-## Hosting logs
+When you follow a link to [https://karaftart.etsy.com](https://karaftart.etsy.com) or to the studio's Instagram profile, those visits and any purchases happen under Etsy's and Instagram's own terms and privacy policies. Etsy records visits that arrive through this site's Share & Save links.
 
-The hosting provider that serves this site may keep standard server logs, such as the requested URL, the time of the request, and technical details needed to deliver the page. The hosting provider for karaft.art is not final. This page will be updated when that choice is confirmed.
+## Hosting
 
-## Purchases happen on Etsy
+When you visit karaft.art, your browser automatically sends technical data, such as your IP address, the requested URL, and the time of the request. This data is passed to the hosting provider, which processes it to deliver the site and protect it from abuse. The legal basis is the data controller's legitimate interest in providing and securing the website (KVKK Art. 5(2)(f); GDPR Art. 6(1)(f)). The hosting provider keeps server logs only for as long as needed to deliver and secure the site, in line with its retention settings, unless a longer period is required by law. Hosting provider: [HOSTING PROVIDER PENDING].
 
-Purchases happen on Etsy, under Etsy's terms and Etsy's privacy policy. When you follow a link to [https://karaftart.etsy.com](https://karaftart.etsy.com), you leave this website. Karaft Art does not receive payment details through karaft.art.
+If you email [karaft.art@gmail.com](mailto:karaft.art@gmail.com), you provide your email address, your name if you include it, and the content of your message. Nazlı Şenel uses this information to respond to your enquiry, and Google (Gmail) receives and processes it to provide the email service. The legal basis is the data controller's legitimate interest in answering enquiries or, where applicable, taking steps at your request before entering into a contract (KVKK Art. 5(2)(c) and (f); GDPR Art. 6(1)(b) and (f)). Emails are kept until the enquiry is resolved and then deleted, unless a longer period is needed to meet a legal obligation or to establish, exercise, or defend legal claims.
 
-## Share & Save
+## Your rights
 
-Links from this site to karaftart.etsy.com are Etsy Share & Save links. Etsy uses them to record visits and purchases that come from this site, and Karaft Art can see statistics on those visits and purchases in its Etsy account.
-
-## Other sites
-
-The footer links to the studio's Instagram profile and to the Karaft Art Etsy shop. Instagram and Etsy have their own terms and privacy policies. This page covers karaft.art only.
-
-## Etsy trademark
-
-<p>The term 'Etsy' is a trademark of Etsy, Inc. This Application uses Etsy's API, but is not endorsed or certified by Etsy.</p>
-
-karaft.art is run by Karaft Art. It is not run by Etsy.
-
-## Changes to this page
-
-The studio may update this page. The last-updated date at the top shows when the text last changed.
-
-## Contact
-
-Questions about privacy on this website, including requests about your personal data: [CONTACT EMAIL PENDING]
+Under KVKK (Law No. 6698) Art. 11, you have the right to learn whether your personal data is processed and to request information about it, to learn the purpose of processing and whether it is used accordingly, to know the third parties to whom it is transferred in Türkiye or abroad, to request correction of incomplete or inaccurate data or deletion, to request that corrections and deletions are reported to those third parties, to object to an adverse result arising solely from automated analysis, and to claim compensation for damage caused by unlawful processing. Where the GDPR applies, you also have the right to object to processing based on legitimate interests, to request restriction of processing, and, where applicable, to data portability. To exercise these rights, contact [karaft.art@gmail.com](mailto:karaft.art@gmail.com). After applying to the data controller, you may complain to the Turkish Personal Data Protection Board (KVKK) under KVKK Art. 14. Where the GDPR applies, you also have the right to lodge a complaint with a data protection supervisory authority.

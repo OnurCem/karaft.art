@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   APPROVED_CONTACT_EMAIL,
+  APPROVED_LEGAL_NAME,
   ETSY_SHOP_URL,
   ETSY_TRADEMARK_NOTICE,
   SITE_TAGLINE,
@@ -22,8 +23,12 @@ describe('site constants', () => {
   });
 
   it('exposes a single approved mailto contact constant', () => {
-    expect(typeof APPROVED_CONTACT_EMAIL).toBe('string');
+    expect(APPROVED_CONTACT_EMAIL).toBe('karaft.art@gmail.com');
     expect(APPROVED_CONTACT_EMAIL).toBe(APPROVED_CONTACT_EMAIL.trim());
     expect(APPROVED_CONTACT_EMAIL.includes('?')).toBe(false);
+  });
+
+  it('exposes the approved legal name', () => {
+    expect(APPROVED_LEGAL_NAME).toBe('Nazlı Şenel, trading as Karaft Art');
   });
 });

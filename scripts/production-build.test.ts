@@ -12,6 +12,7 @@ import {
 } from '../src/lib/internal-pages';
 import {
   CONTACT_EMAIL_PLACEHOLDER,
+  HOSTING_PROVIDER_PLACEHOLDER,
   LEGAL_NAME_PLACEHOLDER,
 } from '../src/lib/legal';
 import type { EtsySnapshot } from '../src/lib/schemas/snapshot';
@@ -77,7 +78,8 @@ async function approveLegalCopy(projectDir: string): Promise<void> {
     const approved = original
       .replace('approval: pending', 'approval: approved')
       .replaceAll(CONTACT_EMAIL_PLACEHOLDER, 'studio@example.test')
-      .replaceAll(LEGAL_NAME_PLACEHOLDER, 'Karaft Art');
+      .replaceAll(LEGAL_NAME_PLACEHOLDER, 'Karaft Art')
+      .replaceAll(HOSTING_PROVIDER_PLACEHOLDER, 'Example Hosting');
     await writeFile(filePath, approved);
   }
 }
