@@ -14,11 +14,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { z } from 'astro/zod';
-import {
-  isKaraftOverlayBuyUrl,
-  KARAFT_ETSY_HOST,
-  overlayBuyUrlError,
-} from '../src/lib/etsy/share-save.ts';
+import { overlayBuyUrlError } from '../src/lib/etsy/share-save.ts';
 
 export const FIXTURE_SNAPSHOT_RELATIVE_PATH = 'data/fixtures/etsy-snapshot.json';
 export const LIVE_SNAPSHOT_RELATIVE_PATH = 'data/etsy/snapshot.json';
@@ -44,63 +40,69 @@ const digitIdSchema = z
   .union([z.string().regex(/^\d+$/, 'Must be a string of digits'), z.number().int().positive()])
   .transform((value) => String(value));
 
-/** Mirrors `pieceOverlaySchema` in `src/lib/schemas/overlay.ts` (T-005). */
-export const writtenOverlaySchema = z
-  .object({
-    etsyListingId: digitIdSchema,
-    category: z.enum(PIECE_CATEGORIES),
-    glaze: z.string().min(1),
-    specLine: z.string().min(1),
-    specifications: z
-      .object({
-        capacity: z.string().min(1),
-        clayAndFiring: z.string().min(1),
-        dimensions: z.string().min(1).optional(),
-        weight: z.string().min(1).optional(),
-      })
-      .strict(),
-    care: z
-      .object({
-        foodSafe: z.boolean(),
-        leadFree: z.boolean(),
-        microwaveSafe: z.boolean(),
-        dishwasherSafe: z.boolean(),
-      })
-      .strict(),
-    careVerified: z.boolean().default(false),
-    careConfirmedBy: z.literal('owner').optional(),
-    careConfirmedAt: z.string().min(1).optional(),
-    pairsWith: z.array(z.string().min(1)).default([]),
-    featured: z.boolean().default(false),
-    sortOrder: z.number().int().default(0),
-    mature: z.boolean().default(false),
-    imageRoles: z.record(digitIdSchema, z.enum(IMAGE_ROLES)).optional(),
-    fulfillment: z.enum(['made-to-order']).optional(),
-    etsyShareSaveUrl: z
-      .url()
-      .refine(isKaraftOverlayBuyUrl, {
-        message: `Must be the canonical listing URL https://${KARAFT_ETSY_HOST}/listing/<id>/<slug> with no trailing slash, query, fragment, userinfo, port, encoding or extra segments`,
-      })
-      .optional(),
-  })
-  .strict()
-  .superRefine((overlay, context) => {
-    if (!overlay.etsyShareSaveUrl) {
-      return;
-    }
-    const buyUrlError = overlayBuyUrlError({
-      piece: overlay.etsyListingId,
-      listingId: overlay.etsyListingId,
-      url: overlay.etsyShareSaveUrl,
-    });
-    if (buyUrlError) {
-      context.addIssue({
-        code: 'custom',
-        message: buyUrlError,
-        path: ['etsyShareSaveUrl'],
+/**
+ * Mirrors `pieceOverlaySchema` in `src/lib/schemas/overlay.ts` (T-005).
+ * Pass the overlay slug so buy-URL errors name the piece.
+ *
+ * @param {string} [piece]
+ */
+export function createWrittenOverlaySchema(piece) {
+  return z
+    .object({
+      etsyListingId: digitIdSchema,
+      category: z.enum(PIECE_CATEGORIES),
+      glaze: z.string().min(1),
+      specLine: z.string().min(1),
+      specifications: z
+        .object({
+          capacity: z.string().min(1),
+          clayAndFiring: z.string().min(1),
+          dimensions: z.string().min(1).optional(),
+          weight: z.string().min(1).optional(),
+        })
+        .strict(),
+      care: z
+        .object({
+          foodSafe: z.boolean(),
+          leadFree: z.boolean(),
+          microwaveSafe: z.boolean(),
+          dishwasherSafe: z.boolean(),
+        })
+        .strict(),
+      careVerified: z.boolean().default(false),
+      careConfirmedBy: z.literal('owner').optional(),
+      careConfirmedAt: z.string().min(1).optional(),
+      pairsWith: z.array(z.string().min(1)).default([]),
+      featured: z.boolean().default(false),
+      sortOrder: z.number().int().default(0),
+      mature: z.boolean().default(false),
+      imageRoles: z.record(digitIdSchema, z.enum(IMAGE_ROLES)).optional(),
+      fulfillment: z.enum(['made-to-order']).optional(),
+      // z.url() trims surrounding whitespace. Keep the raw string so a padded
+      // buy URL is rejected instead of silently accepted after trim.
+      etsyShareSaveUrl: z.string().optional(),
+    })
+    .strict()
+    .superRefine((overlay, context) => {
+      if (overlay.etsyShareSaveUrl === undefined) {
+        return;
+      }
+      const buyUrlError = overlayBuyUrlError({
+        piece: piece ?? overlay.etsyListingId,
+        listingId: overlay.etsyListingId,
+        url: overlay.etsyShareSaveUrl,
       });
-    }
-  });
+      if (buyUrlError) {
+        context.addIssue({
+          code: 'custom',
+          message: buyUrlError,
+          path: ['etsyShareSaveUrl'],
+        });
+      }
+    });
+}
+
+export const writtenOverlaySchema = createWrittenOverlaySchema();
 
 export class NewPieceError extends Error {
   /**
@@ -468,7 +470,7 @@ TODO: write the original story for ${title}. Do not paste the Etsy description.
  *
  * @param {string} raw
  * @param {string} filename
- * @returns {z.infer<typeof writtenOverlaySchema>}
+ * @returns {z.infer<ReturnType<typeof createWrittenOverlaySchema>>}
  */
 export function validateWrittenOverlay(raw, filename) {
   const match = FRONTMATTER_PATTERN.exec(raw);
@@ -500,7 +502,8 @@ export function validateWrittenOverlay(raw, filename) {
     });
   }
 
-  const result = writtenOverlaySchema.safeParse(parsed);
+  const slug = filename.replace(/\.md$/, '');
+  const result = createWrittenOverlaySchema(slug).safeParse(parsed);
   if (!result.success) {
     const details = result.error.issues
       .map((issue) => `${issue.path.join('.') || 'overlay'}: ${issue.message}`)

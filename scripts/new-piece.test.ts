@@ -7,7 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pieceOverlaySchema } from '../src/lib/schemas';
 import { parseOverlayMarkdown } from '../src/lib/loaders/overlay-files';
-import { createPieceOverlay, slugFromTitle } from './new-piece.mjs';
+import {
+  createPieceOverlay,
+  createWrittenOverlaySchema,
+  slugFromTitle,
+} from './new-piece.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const scriptPath = path.join(repoRoot, 'scripts/new-piece.mjs');
@@ -246,6 +250,58 @@ Existing overlay that already uses the slug derived from Synthetic Unlisted Cup.
     expect(overlay.careVerified).toBe(false);
     expect(raw.endsWith('\n')).toBe(true);
     expect(raw).toContain('TODO: write the original story for Synthetic Unlisted Cup.');
+  });
+
+  it('rejects a buy URL with surrounding whitespace and names the piece', () => {
+    const clean = `https://karaftart.etsy.com/listing/${UNLISTED_LISTING_ID}/${UNLISTED_SLUG}`;
+    const overlay = {
+      etsyListingId: UNLISTED_LISTING_ID,
+      category: 'cups',
+      glaze: 'Oat',
+      specLine: '200 ml',
+      specifications: {
+        capacity: '200 ml',
+        clayAndFiring: 'Stoneware',
+      },
+      care: {
+        foodSafe: false,
+        leadFree: false,
+        microwaveSafe: false,
+        dishwasherSafe: false,
+      },
+    };
+    const cases = [
+      { label: 'leading space', url: ` ${clean}` },
+      { label: 'trailing space', url: `${clean} ` },
+      { label: 'leading tab', url: `\t${clean}` },
+      { label: 'trailing tab', url: `${clean}\t` },
+      { label: 'leading newline', url: `\n${clean}` },
+      { label: 'trailing newline', url: `${clean}\n` },
+      { label: 'leading NBSP', url: `\u00A0${clean}` },
+      { label: 'trailing NBSP', url: `${clean}\u00A0` },
+      { label: 'leading em space', url: `\u2003${clean}` },
+      { label: 'trailing em space', url: `${clean}\u2003` },
+      { label: 'leading narrow NBSP', url: `\u202F${clean}` },
+      { label: 'trailing narrow NBSP', url: `${clean}\u202F` },
+      { label: 'leading ideographic space', url: `\u3000${clean}` },
+      { label: 'trailing ideographic space', url: `${clean}\u3000` },
+    ] as const;
+
+    for (const testCase of cases) {
+      const result = createWrittenOverlaySchema(UNLISTED_SLUG).safeParse({
+        ...overlay,
+        etsyShareSaveUrl: testCase.url,
+      });
+      expect(result.success, testCase.label).toBe(false);
+      expect(
+        result.error?.issues.map((issue) => issue.message).join('\n') ?? '',
+        testCase.label,
+      ).toMatch(
+        new RegExp(
+          `Piece ${UNLISTED_SLUG} \\(listing ${UNLISTED_LISTING_ID}\\).*etsyShareSaveUrl is missing or not a usable URL`,
+        ),
+      );
+    }
   });
 
   it('deletes the partial file and exits non-zero when written overlay validation fails', async () => {
