@@ -57,7 +57,10 @@ const previewBuild = isKaraftPreviewBuild();
 
     {
       previewBuild ? (
-        <span class="site-header__shop site-header__shop--desktop site-header__shop--inert">
+        <span
+          class="site-header__shop site-header__shop--desktop site-header__shop--inert"
+          data-preview-inert="header-desktop"
+        >
           Visit Etsy Shop
         </span>
       ) : (
@@ -109,7 +112,10 @@ const previewBuild = isKaraftPreviewBuild();
         </nav>
         {
           previewBuild ? (
-            <span class="site-header__shop site-header__shop--mobile site-header__shop--inert">
+            <span
+              class="site-header__shop site-header__shop--mobile site-header__shop--inert"
+              data-preview-inert="header-mobile"
+            >
               Visit Etsy Shop
             </span>
           ) : (

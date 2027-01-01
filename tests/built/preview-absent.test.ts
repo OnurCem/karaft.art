@@ -36,7 +36,11 @@ describe('default build stays out of preview mode', () => {
       const html = readFileSync(pageFile, 'utf8');
       const root = parse(html);
       expect(html).not.toContain(PREVIEW_BANNER_TEXT);
+      expect(html).not.toContain('site-header__shop--inert');
+      expect(html).not.toContain('site-footer__shop');
+      expect(html).not.toContain('preview-banner');
       expect(root.querySelector('[data-preview-banner]')).toBeNull();
+      expect(root.querySelector('[data-preview-inert]')).toBeNull();
       expect(root.querySelector('meta[name="robots"]')?.getAttribute('content')).not.toBe(
         PREVIEW_ROBOTS_META,
       );
