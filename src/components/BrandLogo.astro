@@ -1,0 +1,44 @@
+---
+import charcoalLogo from '../assets/brand/karaft-logo-charcoal.svg?raw';
+import { decorativeBrandLogoSvg } from '../lib/brand-logo';
+
+interface Props {
+  /** Header sizes follow C-10; footer uses a slightly larger mark. */
+  size?: 'header' | 'footer';
+}
+
+const { size = 'header' } = Astro.props;
+const svg = decorativeBrandLogoSvg(charcoalLogo);
+---
+
+<span class:list={['brand-logo', `brand-logo--${size}`]} set:html={svg} />
+
+<style>
+  .brand-logo {
+    display: inline-flex;
+    align-items: center;
+    color: var(--color-text);
+  }
+
+  .brand-logo :global(svg) {
+    display: block;
+    inline-size: auto;
+    max-inline-size: none;
+    block-size: var(--brand-logo-height);
+    color: var(--color-text);
+  }
+
+  .brand-logo--header {
+    --brand-logo-height: 24px;
+  }
+
+  .brand-logo--footer {
+    --brand-logo-height: 32px;
+  }
+
+  @media (min-width: 900px) {
+    .brand-logo--header {
+      --brand-logo-height: 28px;
+    }
+  }
+</style>

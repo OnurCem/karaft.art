@@ -1,10 +1,10 @@
 ---
+import BrandLogo from './BrandLogo.astro';
 import {
   ETSY_SHOP_URL,
   ETSY_TRADEMARK_NOTICE,
   INSTAGRAM_URL,
   SITE_LOCATION_LINE,
-  SITE_NAME,
   SITE_TAGLINE,
 } from '../lib/site';
 
@@ -31,7 +31,7 @@ const isPrivacy = legalCurrent
     <div class="site-footer__columns">
       <div class="site-footer__brand">
         <a class="site-footer__logo" href="/" aria-label="Karaft Art home">
-          {SITE_NAME}
+          <BrandLogo size="footer" />
         </a>
         <p class="site-footer__tagline">{SITE_TAGLINE}</p>
       </div>
@@ -115,9 +115,12 @@ const isPrivacy = legalCurrent
   }
 
   .site-footer__logo {
-    font-family: var(--font-serif);
-    font-size: 1.75rem;
-    line-height: 1.2;
+    --brand-logo-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    min-inline-size: var(--hit-area-min);
+    min-block-size: var(--hit-area-min);
+    padding: calc(var(--brand-logo-height) * 0.163);
     color: var(--color-text);
     text-decoration: none;
     width: fit-content;

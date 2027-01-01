@@ -222,12 +222,16 @@ describe('built metadata, sitemap, robots, and icons', () => {
       name?: string;
       short_name?: string;
       start_url?: string;
+      background_color?: string;
+      theme_color?: string;
       icons?: { src: string; sizes: string; type: string }[];
     };
 
     expect(manifest.name).toBe('Karaft Art');
     expect(manifest.short_name).toBe('Karaft Art');
     expect(manifest.start_url).toBe('/');
+    expect(manifest.background_color).toBe('#FAF8F5');
+    expect(manifest.theme_color).toBe('#FAF8F5');
     expect(manifest.icons?.map((icon) => icon.sizes)).toEqual(['192x192', '512x512']);
 
     for (const icon of manifest.icons ?? []) {
@@ -236,9 +240,17 @@ describe('built metadata, sitemap, robots, and icons', () => {
       expect(icon.type).toBe('image/png');
     }
 
+    expect(readPngSize(join(distDir, 'favicon-16.png'))).toEqual({
+      width: 16,
+      height: 16,
+    });
     expect(readPngSize(join(distDir, 'favicon-32.png'))).toEqual({
       width: 32,
       height: 32,
+    });
+    expect(readPngSize(join(distDir, 'favicon-48.png'))).toEqual({
+      width: 48,
+      height: 48,
     });
     expect(readPngSize(join(distDir, 'apple-touch-icon.png'))).toEqual({
       width: 180,
@@ -260,6 +272,46 @@ describe('built metadata, sitemap, robots, and icons', () => {
     expect(existsSync(join(distDir, 'favicon.ico'))).toBe(true);
 
     const svg = readFileSync(join(distDir, 'favicon.svg'), 'utf8');
+    expect(svg).toContain('#FAF8F5');
+    expect(svg).toContain('currentColor');
+    expect(svg).not.toContain('Interim typographic K');
     expect(svg).not.toMatch(/etsy|#f1641e/i);
+  });
+
+  it('links the production icon set from every built page', () => {
+    for (const filePath of htmlFiles) {
+      const relativePath = relative(distDir, filePath);
+      const root = parse(readFileSync(filePath, 'utf8'));
+      expect(
+        root.querySelector('link[rel="icon"][href="/favicon.svg"]'),
+        `${relativePath} favicon.svg`,
+      ).toBeTruthy();
+      expect(
+        root.querySelector('link[rel="icon"][href="/favicon-16.png"]'),
+        `${relativePath} favicon-16`,
+      ).toBeTruthy();
+      expect(
+        root.querySelector('link[rel="icon"][href="/favicon-32.png"]'),
+        `${relativePath} favicon-32`,
+      ).toBeTruthy();
+      expect(
+        root.querySelector('link[rel="icon"][href="/favicon-48.png"]'),
+        `${relativePath} favicon-48`,
+      ).toBeTruthy();
+      expect(
+        root.querySelector('link[rel="icon"][href="/favicon.ico"]'),
+        `${relativePath} favicon.ico`,
+      ).toBeTruthy();
+      expect(
+        root.querySelector(
+          'link[rel="apple-touch-icon"][href="/apple-touch-icon.png"][sizes="180x180"]',
+        ),
+        `${relativePath} apple-touch-icon`,
+      ).toBeTruthy();
+      expect(
+        root.querySelector('link[rel="manifest"][href="/site.webmanifest"]'),
+        `${relativePath} manifest`,
+      ).toBeTruthy();
+    }
   });
 });

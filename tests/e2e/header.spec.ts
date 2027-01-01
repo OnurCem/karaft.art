@@ -47,6 +47,38 @@ async function openMenuWithKeyboard(page: Page): Promise<void> {
   );
 }
 
+test.describe('header logo', () => {
+  for (const viewport of [
+    { width: 1440, height: 900, minLogoHeight: 28 },
+    { width: 390, height: 844, minLogoHeight: 24 },
+  ] as const) {
+    test(`is a home link with a 44px hit area at ${viewport.width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({
+        width: viewport.width,
+        height: viewport.height,
+      });
+      await page.goto('/');
+
+      const logo = page.getByRole('link', { name: 'Karaft Art home' }).first();
+      await expect(logo).toHaveAttribute('href', '/');
+      await expect(logo).toHaveAccessibleName('Karaft Art home');
+
+      const box = await logo.boundingBox();
+      expect(box, 'header logo hit area').toBeTruthy();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+      const mark = logo.locator('svg');
+      await expect(mark).toHaveAttribute('aria-hidden', 'true');
+      const markBox = await mark.boundingBox();
+      expect(markBox, 'header logo mark').toBeTruthy();
+      expect(markBox?.height ?? 0).toBeGreaterThanOrEqual(viewport.minLogoHeight);
+    });
+  }
+});
+
 test.describe('skip link', () => {
   test('is first in tab order and targets main', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
