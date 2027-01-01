@@ -35,7 +35,7 @@ export interface JsonLdProduct {
   '@type': 'Product';
   name: string;
   description: string;
-  url: string;
+  url?: string;
   image?: string[];
   brand: JsonLdOrganization;
   offers?: JsonLdOffer;
@@ -61,7 +61,7 @@ export interface JsonLdOrganizationPage {
   '@type': 'Organization';
   name: string;
   url: string;
-  sameAs: string[];
+  sameAs?: string[];
 }
 
 export interface ProductJsonLdInput {
@@ -82,6 +82,7 @@ export interface ProductJsonLdInput {
   listingUrl: string;
   listingId: string;
   production: boolean;
+  preview?: boolean;
 }
 
 export interface FaqItem {
@@ -169,11 +170,17 @@ export function productJsonLd(input: ProductJsonLdInput): JsonLdProduct {
     brand: KARAFT_ORGANIZATION,
   };
 
+  // Preview pages keep Product JSON-LD, but drop the page URL and every Offer
+  // so no Etsy destination or purchasable offer is published.
+  if (input.preview) {
+    delete product.url;
+  }
+
   if (!input.mature && input.images.length > 0) {
     product.image = [...input.images];
   }
 
-  const offer = productOffer(input);
+  const offer = input.preview ? null : productOffer(input);
   if (offer) {
     product.offers = offer;
   }
@@ -241,12 +248,18 @@ export function faqPageJsonLd(
  */
 export function organizationJsonLd(
   site: URL | string | undefined,
+  options: { preview?: boolean } = {},
 ): JsonLdOrganizationPage {
-  return {
+  const organization: JsonLdOrganizationPage = {
     '@context': SCHEMA_ORG_CONTEXT,
     '@type': 'Organization',
     name: SITE_NAME,
     url: canonicalUrl('/', site),
-    sameAs: [ETSY_SHOP_URL],
   };
+
+  if (!options.preview) {
+    organization.sameAs = [ETSY_SHOP_URL];
+  }
+
+  return organization;
 }

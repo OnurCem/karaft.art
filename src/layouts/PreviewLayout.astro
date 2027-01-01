@@ -1,0 +1,113 @@
+---
+import '../styles/global.css';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import PreviewBanner from '../components/PreviewBanner.astro';
+import PreviewStyles from '../components/PreviewStyles.astro';
+import { absoluteSiteUrl, canonicalUrl } from '../lib/canonical-url';
+import {
+  isKaraftPreviewBuild,
+  PREVIEW_ROBOTS_META,
+  withBase,
+} from '../lib/preview';
+import {
+  DEFAULT_OG_IMAGE,
+  DEFAULT_OG_IMAGE_ALT,
+  DEFAULT_OG_IMAGE_HEIGHT,
+  DEFAULT_OG_IMAGE_WIDTH,
+} from '../lib/metadata';
+import type { NavId } from '../lib/nav';
+
+interface Props {
+  title: string;
+  description: string;
+  /** Path for the canonical link. Defaults to the current path. */
+  canonicalPath?: string;
+  /**
+   * When false, omit the canonical link and og:url. The 404 page uses this
+   * so the missing URL is never treated as a public canonical.
+   */
+  canonical?: boolean;
+  /** Path or absolute URL for the Open Graph image. */
+  ogImage?: string;
+  ogImageAlt?: string;
+  ogImageWidth?: number;
+  ogImageHeight?: number;
+  ogType?: 'website' | 'product';
+  noindex?: boolean;
+  /** Current primary nav item. Product pages pass the piece category. */
+  currentNav?: NavId;
+}
+
+const {
+  title,
+  description,
+  canonicalPath = Astro.url.pathname,
+  canonical = true,
+  ogImage = DEFAULT_OG_IMAGE,
+  ogImageAlt = DEFAULT_OG_IMAGE_ALT,
+  ogImageWidth = DEFAULT_OG_IMAGE_WIDTH,
+  ogImageHeight = DEFAULT_OG_IMAGE_HEIGHT,
+  ogType = 'website',
+  noindex = false,
+  currentNav,
+} = Astro.props;
+
+const preview = isKaraftPreviewBuild();
+const robotsContent = preview
+  ? PREVIEW_ROBOTS_META
+  : noindex
+    ? 'noindex'
+    : undefined;
+const canonicalHref = canonical
+  ? canonicalUrl(canonicalPath, Astro.site)
+  : undefined;
+const ogImageUrl = absoluteSiteUrl(ogImage, Astro.site);
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+    <link rel="icon" type="image/png" sizes="16x16" href={withBase('/favicon-16.png')} />
+    <link rel="icon" type="image/png" sizes="32x32" href={withBase('/favicon-32.png')} />
+    <link rel="icon" type="image/png" sizes="48x48" href={withBase('/favicon-48.png')} />
+    <link rel="icon" href={withBase('/favicon.ico')} sizes="any" />
+    <link rel="apple-touch-icon" sizes="180x180" href={withBase('/apple-touch-icon.png')} />
+    <link rel="manifest" href={withBase('/site.webmanifest')} />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {robotsContent ? <meta name="robots" content={robotsContent} /> : null}
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {canonicalHref ? <link rel="canonical" href={canonicalHref} /> : null}
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content="Karaft Art" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {canonicalHref ? <meta property="og:url" content={canonicalHref} /> : null}
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:alt" content={ogImageAlt} />
+    <meta property="og:image:width" content={String(ogImageWidth)} />
+    <meta property="og:image:height" content={String(ogImageHeight)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
+    <slot name="jsonld" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <PreviewStyles />
+    <PreviewBanner />
+    <slot name="header">
+      <Header current={currentNav} />
+    </slot>
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <slot name="footer">
+      <Footer />
+    </slot>
+  </body>
+</html>

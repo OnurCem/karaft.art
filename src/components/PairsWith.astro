@@ -5,6 +5,7 @@ import {
   collectionBrowsePath,
   selectPairsWith,
 } from '../lib/pairs-with';
+import { withBase } from '../lib/preview';
 import ProductCard from './ProductCard.astro';
 
 interface Props {
@@ -29,7 +30,7 @@ const headingId = `pairs-with-${piece.id}`;
         <h2 class="pairs-with__title" id={headingId}>
           Pairs well with
         </h2>
-        <a class="pairs-with__browse" href={collectionBrowsePath(piece.data.category)}>
+        <a class="pairs-with__browse" href={withBase(collectionBrowsePath(piece.data.category))}>
           {collectionBrowseLabel(piece.data.category)}
         </a>
       </div>

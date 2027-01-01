@@ -52,6 +52,24 @@ describe('snapshot path resolution', () => {
     );
   });
 
+  it('forces the fixture snapshot in preview mode even if a live path is requested', () => {
+    expect(
+      resolveSnapshotPath(projectRoot, { KARAFT_PREVIEW: 'true' }),
+    ).toBe(fixtureSnapshotPath(projectRoot));
+    expect(
+      resolveSnapshotPath(projectRoot, {
+        KARAFT_PREVIEW: 'true',
+        ETSY_SNAPSHOT: 'fixtures',
+      }),
+    ).toBe(fixtureSnapshotPath(projectRoot));
+    expect(() =>
+      resolveSnapshotPath(projectRoot, {
+        KARAFT_PREVIEW: 'true',
+        ETSY_SNAPSHOT: 'live',
+      }),
+    ).toThrow(/fixture snapshot only/);
+  });
+
   it('accepts an explicit non-fixture production snapshot path', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'karaft-snapshot-'));
     const snapshotPath = path.join(dir, 'catalog-snapshot.json');

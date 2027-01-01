@@ -6,6 +6,7 @@ import {
   formatPiecePrice,
   piecePagePath,
 } from '../lib/product-card';
+import { withBase } from '../lib/preview';
 
 interface Props {
   piece: CollectionEntry<'pieces'>;
@@ -14,7 +15,7 @@ interface Props {
 const { piece } = Astro.props;
 const { title, specLine, price, availability, images } = piece.data;
 
-const href = piecePagePath(piece.id);
+const href = withBase(piecePagePath(piece.id));
 const primary = images[0];
 const hoverImage = images[1];
 const soldOut = availability === 'sold-out';

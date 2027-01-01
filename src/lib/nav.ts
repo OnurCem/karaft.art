@@ -1,3 +1,5 @@
+import { stripBase } from './preview';
+
 export const NAV_ITEMS = [
   { id: 'mugs', href: '/mugs/', label: 'Mugs' },
   { id: 'cups', href: '/cups/', label: 'Cups' },
@@ -10,10 +12,11 @@ export type NavId = (typeof NAV_ITEMS)[number]['id'];
 export { ETSY_SHOP_URL } from './site';
 
 function normalizePath(pathname: string): string {
-  if (pathname.length > 1 && pathname.endsWith('/')) {
-    return pathname;
+  const path = stripBase(pathname);
+  if (path.length > 1 && path.endsWith('/')) {
+    return path;
   }
-  return pathname === '/' ? '/' : `${pathname}/`;
+  return path === '/' ? '/' : `${path}/`;
 }
 
 /**

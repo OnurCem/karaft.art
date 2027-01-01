@@ -1,6 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isKaraftProductionBuild } from '../legal';
+import {
+  assertKaraftPreviewBuildMode,
+  isKaraftPreviewBuild,
+  previewLiveSnapshotError,
+} from '../preview';
 import { etsySnapshotSchema, type EtsySnapshot } from '../schemas/snapshot';
 
 export const FIXTURE_SNAPSHOT_RELATIVE_PATH = 'data/fixtures/etsy-snapshot.json';
@@ -38,6 +43,15 @@ export function resolveSnapshotPath(
   const selection = env.ETSY_SNAPSHOT?.trim();
   const production = isKaraftProductionBuild(env);
   const livePath = path.resolve(projectRoot, LIVE_SNAPSHOT_RELATIVE_PATH);
+
+  assertKaraftPreviewBuildMode(env);
+
+  if (isKaraftPreviewBuild(env)) {
+    if (selection && selection !== 'fixtures') {
+      throw new Error(previewLiveSnapshotError());
+    }
+    return fixtureSnapshotPath(projectRoot);
+  }
 
   if (production) {
     if (!selection || selection === 'fixtures') {

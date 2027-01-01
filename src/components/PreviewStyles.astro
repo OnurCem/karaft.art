@@ -1,0 +1,47 @@
+---
+---
+
+<style is:global>
+  .site-header .site-header__shop.site-header__shop--inert,
+  .site-header .site-header__shop.site-header__shop--inert:hover {
+    color: var(--color-muted);
+    text-decoration: none;
+    cursor: default;
+  }
+
+  .site-footer .site-footer__list .site-footer__shop,
+  .site-footer .site-footer__list .site-footer__shop:hover {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--hit-area-min);
+    min-inline-size: var(--hit-area-min);
+    color: var(--color-muted);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 400;
+    text-decoration: none;
+    width: fit-content;
+    cursor: default;
+  }
+
+  .button:disabled {
+    cursor: not-allowed;
+    opacity: 0.72;
+  }
+
+  .legal-page__preview-notice {
+    margin-block-start: var(--space-7);
+    padding: var(--space-4);
+    inline-size: min(100%, 68ch);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .legal-page__preview-notice + .legal-prose {
+    margin-block-start: var(--space-7);
+  }
+</style>

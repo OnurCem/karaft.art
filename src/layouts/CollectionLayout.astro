@@ -13,6 +13,7 @@ import {
   type CollectionSlug,
 } from '../lib/collection';
 import type { CollectionEntry as CollectionData } from '../lib/schemas/collection';
+import { isKaraftPreviewBuild } from '../lib/preview';
 import { ETSY_SHOP_URL } from '../lib/site';
 import { faqPageJsonLd } from '../lib/structured-data';
 
@@ -30,6 +31,7 @@ const countLabel = pieceCountLabel(pieces.length);
 const faqHeading = collectionFaqHeading(slug, collection.faqHeading);
 const guideEyebrow = collection.buyingGuide.eyebrow;
 const faqJsonLd = faqPageJsonLd(collection.faqs);
+const previewBuild = isKaraftPreviewBuild();
 ---
 
 <BaseLayout
@@ -73,10 +75,16 @@ const faqJsonLd = faqPageJsonLd(collection.faqs);
       ) : (
         <p class="collection-page__empty" data-collection-empty>
           New pieces are on the wheel. Visit our{' '}
-          <a href={ETSY_SHOP_URL} target="_blank" rel="noopener">
-            Etsy shop ↗
-            <span class="visually-hidden"> (opens in new tab)</span>
-          </a>
+          {
+            previewBuild ? (
+              <span>Etsy shop</span>
+            ) : (
+              <a href={ETSY_SHOP_URL} target="_blank" rel="noopener">
+                Etsy shop ↗
+                <span class="visually-hidden"> (opens in new tab)</span>
+              </a>
+            )
+          }
         </p>
       )
     }

@@ -12,6 +12,9 @@ import {
   NOT_FOUND_SHOP_HREF,
   NOT_FOUND_SHOP_LABEL,
 } from '../lib/not-found';
+import { isKaraftPreviewBuild, withBase } from '../lib/preview';
+
+const previewBuild = isKaraftPreviewBuild();
 ---
 
 {/*
@@ -34,23 +37,29 @@ import {
         {
           NOT_FOUND_COLLECTION_LINKS.map((link) => (
             <li>
-              <a class="not-found-page__link" href={link.href}>
+              <a class="not-found-page__link" href={withBase(link.href)}>
                 {link.label}
               </a>
             </li>
           ))
         }
         <li>
-          <a class="not-found-page__link" href={NOT_FOUND_HOME_HREF}>
+          <a class="not-found-page__link" href={withBase(NOT_FOUND_HOME_HREF)}>
             {NOT_FOUND_HOME_LABEL}
           </a>
         </li>
       </ul>
     </nav>
 
-    <Button href={NOT_FOUND_SHOP_HREF} external>
-      {NOT_FOUND_SHOP_LABEL}
-    </Button>
+    {
+      previewBuild ? (
+        <Button disabled>{NOT_FOUND_SHOP_LABEL}</Button>
+      ) : (
+        <Button href={NOT_FOUND_SHOP_HREF} external>
+          {NOT_FOUND_SHOP_LABEL}
+        </Button>
+      )
+    }
   </div>
 </BaseLayout>
 

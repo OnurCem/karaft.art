@@ -1,0 +1,25 @@
+---
+import { PREVIEW_BANNER_TEXT } from '../lib/preview';
+---
+
+<div class="preview-banner" role="status" data-preview-banner>
+  <p class="preview-banner__text">{PREVIEW_BANNER_TEXT}</p>
+</div>
+
+<style>
+  .preview-banner {
+    background-color: var(--color-text);
+    color: var(--color-bg);
+    padding-block: var(--space-3);
+    padding-inline: var(--gutter);
+  }
+
+  .preview-banner__text {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+    text-align: center;
+  }
+</style>

@@ -27,10 +27,13 @@ import {
 } from '../lib/home';
 import { loadHomePage } from '../lib/home-page';
 import { COLLECTION_PAGE_META } from '../lib/collection';
+import { canonicalUrl } from '../lib/canonical-url';
+import { isKaraftPreviewBuild, withBase } from '../lib/preview';
 import { organizationJsonLd } from '../lib/structured-data';
 
 const { hero, collectionCards, kilnPieces } = await loadHomePage();
-const organizationLd = organizationJsonLd(Astro.site);
+const previewBuild = isKaraftPreviewBuild();
+const organizationLd = organizationJsonLd(Astro.site, { preview: previewBuild });
 ---
 
 <BaseLayout
@@ -44,7 +47,7 @@ const organizationLd = organizationJsonLd(Astro.site);
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       name: 'Karaft Art',
-      url: 'https://karaft.art/',
+      url: canonicalUrl('/', Astro.site),
       description: HOME_META_DESCRIPTION,
     }}
   />
@@ -58,7 +61,7 @@ const organizationLd = organizationJsonLd(Astro.site);
           {HOME_HERO_HEADING_LEAD}<em>{HOME_HERO_HEADING_EMPHASIS}</em>
         </h1>
         <p class="home-hero__subtext">{HOME_HERO_SUBTEXT}</p>
-        <Button href={HOME_HERO_CTA_HREF}>{HOME_HERO_CTA_LABEL}</Button>
+        <Button href={withBase(HOME_HERO_CTA_HREF)}>{HOME_HERO_CTA_LABEL}</Button>
       </div>
       <div class="home-hero__media">
         <div
@@ -97,7 +100,7 @@ const organizationLd = organizationJsonLd(Astro.site);
             <li>
               <a
                 class="collection-card"
-                href={COLLECTION_PAGE_META[card.slug].path}
+                href={withBase(COLLECTION_PAGE_META[card.slug].path)}
                 data-collection-card={card.slug}
                 data-piece-slug={card.kind === 'neutral' ? undefined : card.piece.id}
                 data-collection-fallback={
@@ -171,7 +174,7 @@ const organizationLd = organizationJsonLd(Astro.site);
         <p class="home-studio__eyebrow">{HOME_STUDIO_EYEBROW}</p>
         <h2 id="home-studio-heading">{HOME_STUDIO_HEADING}</h2>
         <p class="home-studio__body">{HOME_STUDIO_BODY}</p>
-        <a class="home-studio__link" href={HOME_STUDIO_HREF}>
+        <a class="home-studio__link" href={withBase(HOME_STUDIO_HREF)}>
           {HOME_STUDIO_LINK_LABEL}
         </a>
       </div>

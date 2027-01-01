@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "build:preview": "KARAFT_PREVIEW=true astro build && node scripts/finalize-preview-build.mjs && node scripts/scan-preview-etsy-urls.mjs dist",
     "build:production": "KARAFT_PRODUCTION=true astro build",
     "preview": "astro preview",
     "check": "astro check",

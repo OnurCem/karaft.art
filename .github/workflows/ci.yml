@@ -43,6 +43,9 @@ jobs:
       - name: Run Playwright tests
         run: npm run test:e2e
 
+      - name: Check preview inert shop labels
+        run: npx playwright test --config playwright.preview.config.ts
+
   lighthouse:
     runs-on: ubuntu-latest
     steps:
