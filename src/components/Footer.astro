@@ -7,6 +7,7 @@ import {
   SITE_LOCATION_LINE,
   SITE_TAGLINE,
 } from '../lib/site';
+import { isKaraftPreviewBuild, stripBase, withBase } from '../lib/preview';
 
 interface Props {
   /**
@@ -17,7 +18,8 @@ interface Props {
 }
 
 const { legalCurrent } = Astro.props;
-const pathname = Astro.url.pathname;
+const pathname = stripBase(Astro.url.pathname);
+const previewBuild = isKaraftPreviewBuild();
 const isTerms = legalCurrent
   ? legalCurrent === 'terms'
   : pathname === '/terms/' || pathname.startsWith('/terms/');
@@ -30,7 +32,7 @@ const isPrivacy = legalCurrent
   <div class="site-footer__inner">
     <div class="site-footer__columns">
       <div class="site-footer__brand">
-        <a class="site-footer__logo" href="/" aria-label="Karaft Art home">
+        <a class="site-footer__logo" href={withBase('/')} aria-label="Karaft Art home">
           <BrandLogo size="footer" />
         </a>
         <p class="site-footer__tagline">{SITE_TAGLINE}</p>
@@ -39,10 +41,10 @@ const isPrivacy = legalCurrent
       <nav class="site-footer__column" aria-label="Explore">
         <p class="site-footer__label small-accent">Explore</p>
         <ul class="site-footer__list">
-          <li><a href="/mugs/">Mugs</a></li>
-          <li><a href="/cups/">Cups</a></li>
-          <li><a href="/plates/">Plates</a></li>
-          <li><a href="/studio-and-care/">Studio &amp; Care</a></li>
+          <li><a href={withBase('/mugs/')}>Mugs</a></li>
+          <li><a href={withBase('/cups/')}>Cups</a></li>
+          <li><a href={withBase('/plates/')}>Plates</a></li>
+          <li><a href={withBase('/studio-and-care/')}>Studio &amp; Care</a></li>
         </ul>
       </nav>
 
@@ -56,10 +58,16 @@ const isPrivacy = legalCurrent
             </a>
           </li>
           <li>
-            <a href={ETSY_SHOP_URL} target="_blank" rel="noopener">
-              Etsy Shop ↗
-              <span class="visually-hidden"> (opens in new tab)</span>
-            </a>
+            {
+              previewBuild ? (
+                <span>Etsy Shop</span>
+              ) : (
+                <a href={ETSY_SHOP_URL} target="_blank" rel="noopener">
+                  Etsy Shop ↗
+                  <span class="visually-hidden"> (opens in new tab)</span>
+                </a>
+              )
+            }
           </li>
         </ul>
       </nav>
@@ -73,13 +81,13 @@ const isPrivacy = legalCurrent
       <p class="site-footer__studio">{SITE_LOCATION_LINE}</p>
       <nav class="site-footer__legal" aria-label="Legal">
         <a
-          href="/terms/"
+          href={withBase('/terms/')}
           aria-current={isTerms ? 'page' : undefined}
         >
           Terms
         </a>
         <a
-          href="/privacy/"
+          href={withBase('/privacy/')}
           aria-current={isPrivacy ? 'page' : undefined}
         >
           Privacy
@@ -161,7 +169,8 @@ const isPrivacy = legalCurrent
     list-style: none;
   }
 
-  .site-footer__list a {
+  .site-footer__list a,
+  .site-footer__list span {
     color: var(--color-text);
     text-decoration: none;
     width: fit-content;

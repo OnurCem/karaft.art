@@ -3,6 +3,15 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import { INTERNAL_PAGE_ROUTES } from './src/lib/internal-pages.ts';
 import { isKaraftProductionBuild } from './src/lib/legal.ts';
+import {
+  assertKaraftPreviewBuildMode,
+  isKaraftPreviewBuild,
+  PREVIEW_BASE_PATH,
+  PREVIEW_SITE_ORIGIN,
+} from './src/lib/preview.ts';
+
+assertKaraftPreviewBuildMode();
+const previewBuild = isKaraftPreviewBuild();
 
 /**
  * Astro ignores pages whose path segments start with `_`, so temporary
@@ -18,7 +27,7 @@ function internalPages() {
     name: 'karaft-internal-pages',
     hooks: {
       'astro:config:setup': ({ injectRoute }) => {
-        if (isKaraftProductionBuild()) {
+        if (isKaraftProductionBuild() || isKaraftPreviewBuild()) {
           return;
         }
 
@@ -35,7 +44,8 @@ function internalPages() {
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://karaft.art',
+  site: previewBuild ? PREVIEW_SITE_ORIGIN : 'https://karaft.art',
+  base: previewBuild ? `${PREVIEW_BASE_PATH}/` : '/',
   trailingSlash: 'always',
   build: {
     format: 'directory',
@@ -44,21 +54,25 @@ export default defineConfig({
   },
   integrations: [
     internalPages(),
-    sitemap({
-      filter: (page) => {
-        const pathname = new URL(page).pathname;
-        // Keep temporary review routes out of every sitemap, including
-        // non-production builds that still emit those pages with noindex.
-        if (pathname.startsWith('/_')) {
-          return false;
-        }
-        // The 404 document is not a public route.
-        return (
-          pathname !== '/404' &&
-          pathname !== '/404/' &&
-          pathname !== '/404.html'
-        );
-      },
-    }),
+    ...(previewBuild
+      ? []
+      : [
+          sitemap({
+            filter: (page) => {
+              const pathname = new URL(page).pathname;
+              // Keep temporary review routes out of every sitemap, including
+              // non-production builds that still emit those pages with noindex.
+              if (pathname.startsWith('/_')) {
+                return false;
+              }
+              // The 404 document is not a public route.
+              return (
+                pathname !== '/404' &&
+                pathname !== '/404/' &&
+                pathname !== '/404.html'
+              );
+            },
+          }),
+        ]),
   ],
 });

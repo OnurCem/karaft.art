@@ -290,4 +290,20 @@ describe('Organization JSON-LD', () => {
     });
     expect(organizationJsonLd('https://karaft.art')).not.toHaveProperty('logo');
   });
+
+  it('omits Organization sameAs and Product offers in preview mode', () => {
+    expect(
+      organizationJsonLd('https://onurcem.github.io', { preview: true }),
+    ).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: 'Karaft Art',
+      url: 'https://onurcem.github.io/',
+    });
+
+    const product = productJsonLd(productInput({ preview: true }));
+    expect(product).not.toHaveProperty('offers');
+    expect(product).not.toHaveProperty('url');
+    expect(JSON.stringify(product)).not.toMatch(/etsy\.com/i);
+  });
 });

@@ -1,3 +1,5 @@
+import { isKaraftPreviewBuild, PREVIEW_SITE_ORIGIN, withBase } from './preview';
+
 const SITE_ORIGIN = 'https://karaft.art';
 
 function withTrailingSlash(pathname: string): string {
@@ -9,24 +11,29 @@ function withTrailingSlash(pathname: string): string {
   return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
 }
 
+function defaultSiteOrigin(): string {
+  return isKaraftPreviewBuild() ? PREVIEW_SITE_ORIGIN : SITE_ORIGIN;
+}
+
 /**
- * Build an absolute canonical URL on https://karaft.art/ with a trailing slash.
+ * Build an absolute canonical URL with a trailing slash.
+ * Preview builds resolve against the GitHub Pages project origin and base.
  */
 export function canonicalUrl(
   pathname: string,
-  site: URL | string | undefined = SITE_ORIGIN,
+  site: URL | string | undefined = defaultSiteOrigin(),
 ): string {
-  const origin = site ?? SITE_ORIGIN;
-  return new URL(withTrailingSlash(pathname), origin).href;
+  const origin = site ?? defaultSiteOrigin();
+  return new URL(withTrailingSlash(withBase(pathname)), origin).href;
 }
 
 export function absoluteSiteUrl(
   pathOrUrl: string,
-  site: URL | string | undefined = SITE_ORIGIN,
+  site: URL | string | undefined = defaultSiteOrigin(),
 ): string {
   if (/^https?:\/\//i.test(pathOrUrl)) {
     return pathOrUrl;
   }
 
-  return new URL(pathOrUrl, site ?? SITE_ORIGIN).href;
+  return new URL(withBase(pathOrUrl), site ?? defaultSiteOrigin()).href;
 }

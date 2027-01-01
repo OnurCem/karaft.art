@@ -7,6 +7,8 @@ interface Props {
   type?: ButtonType;
   external?: boolean;
   fullWidth?: boolean;
+  /** Preview-only: render a disabled control instead of a live link. */
+  disabled?: boolean;
   /** Static visual state for the temporary style-guide page. */
   preview?: PreviewState;
   class?: string;
@@ -17,11 +19,12 @@ const {
   type = 'button',
   external = false,
   fullWidth = false,
+  disabled = false,
   preview,
   class: className,
 } = Astro.props;
 
-const isLink = typeof href === 'string' && href.length > 0;
+const isLink = typeof href === 'string' && href.length > 0 && !disabled;
 const classes = [
   'button',
   fullWidth ? 'button--full' : '',
@@ -45,7 +48,12 @@ const classes = [
       {external ? <span class="visually-hidden"> (opens in new tab)</span> : null}
     </a>
   ) : (
-    <button class={classes} type={type}>
+    <button
+      class={classes}
+      type={disabled ? 'button' : type}
+      disabled={disabled ? true : undefined}
+      aria-disabled={disabled ? 'true' : undefined}
+    >
       <slot />
     </button>
   )
@@ -89,6 +97,11 @@ const classes = [
 
   .button--full {
     inline-size: 100%;
+  }
+
+  .button:disabled {
+    cursor: not-allowed;
+    opacity: 0.72;
   }
 
   @media (max-width: 599px) {

@@ -255,6 +255,60 @@ describe('fixture snapshot and PDF piece overlays', () => {
     }
   });
 
+  it('does not copy recorded KaraftArt shop IDs, listing titles, or live listing IDs', () => {
+    const recordedShopId = '38820490';
+    const recordedListingIds = [
+      '4492946653',
+      '4492948744',
+      '4492349261',
+      '1416033774',
+      '4489761388',
+      '1450153277',
+      '4480301420',
+      '4626290514',
+      '4625598632',
+      '1437963311',
+      '4624713254',
+      '1419936802',
+      '1434108477',
+      '1419895766',
+      '1417631058',
+      '1408424270',
+      '1404804876',
+      '1408883781',
+      '4497867561',
+      '4497432065',
+      '1450774086',
+      '1464946081',
+      '1450757458',
+      '4492338917',
+    ];
+    const recordedTitles = [
+      'Handmade Ceramic Cactus Ring Holder: Jewelry Organizer Dish',
+      'Handmade Stoneware Mug, Natural Drip Glaze',
+      'Handmade Stoneware Boob Mug, Feminist Art Cup',
+      'Handmade Stoneware Tumbler, Rustic Two-Tone Pottery',
+    ];
+    const snapshotText = readFileSync(snapshotPath, 'utf8');
+    const overlayText = overlays
+      .map((overlay) => readFileSync(join(piecesDir, `${overlay.slug}.md`), 'utf8'))
+      .join('\n');
+    const combined = `${snapshotText}\n${overlayText}`;
+
+    expect(String(snapshot.shop_id)).not.toBe(recordedShopId);
+    expect(combined).not.toContain(recordedShopId);
+    for (const listingId of recordedListingIds) {
+      expect(combined).not.toContain(listingId);
+    }
+    for (const title of recordedTitles) {
+      expect(combined).not.toContain(title);
+    }
+    for (const listing of snapshot.listings) {
+      expect(listing.description.toLowerCase()).toContain('synthetic');
+      expect(listing.description.toLowerCase()).toContain('not a live etsy listing');
+    }
+  });
+
   it('points local placeholder images at committed fixture files', () => {
     for (const listing of snapshot.listings) {
       expect(listing.images.length).toBeGreaterThan(0);

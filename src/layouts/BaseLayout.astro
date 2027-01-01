@@ -2,7 +2,13 @@
 import '../styles/global.css';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
+import PreviewBanner from '../components/PreviewBanner.astro';
 import { absoluteSiteUrl, canonicalUrl } from '../lib/canonical-url';
+import {
+  isKaraftPreviewBuild,
+  PREVIEW_ROBOTS_META,
+  withBase,
+} from '../lib/preview';
 import {
   DEFAULT_OG_IMAGE,
   DEFAULT_OG_IMAGE_ALT,
@@ -46,6 +52,12 @@ const {
   currentNav,
 } = Astro.props;
 
+const preview = isKaraftPreviewBuild();
+const robotsContent = preview
+  ? PREVIEW_ROBOTS_META
+  : noindex
+    ? 'noindex'
+    : undefined;
 const canonicalHref = canonical
   ? canonicalUrl(canonicalPath, Astro.site)
   : undefined;
@@ -55,15 +67,15 @@ const ogImageUrl = absoluteSiteUrl(ogImage, Astro.site);
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
-    <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+    <link rel="icon" type="image/png" sizes="16x16" href={withBase('/favicon-16.png')} />
+    <link rel="icon" type="image/png" sizes="32x32" href={withBase('/favicon-32.png')} />
+    <link rel="icon" type="image/png" sizes="48x48" href={withBase('/favicon-48.png')} />
+    <link rel="icon" href={withBase('/favicon.ico')} sizes="any" />
+    <link rel="apple-touch-icon" sizes="180x180" href={withBase('/apple-touch-icon.png')} />
+    <link rel="manifest" href={withBase('/site.webmanifest')} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {noindex ? <meta name="robots" content="noindex" /> : null}
+    {robotsContent ? <meta name="robots" content={robotsContent} /> : null}
     <title>{title}</title>
     <meta name="description" content={description} />
     {canonicalHref ? <link rel="canonical" href={canonicalHref} /> : null}
@@ -85,6 +97,7 @@ const ogImageUrl = absoluteSiteUrl(ogImage, Astro.site);
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
+    {preview ? <PreviewBanner /> : null}
     <slot name="header">
       <Header current={currentNav} />
     </slot>

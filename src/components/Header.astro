@@ -6,6 +6,7 @@ import {
   NAV_ITEMS,
   type NavId,
 } from '../lib/nav';
+import { isKaraftPreviewBuild, withBase } from '../lib/preview';
 
 interface Props {
   /** Override the current nav item, for product pages whose category is known. */
@@ -28,11 +29,12 @@ const {
   preview = false,
 } = Astro.props;
 const activeId = currentNavId(Astro.url.pathname, current);
+const previewBuild = isKaraftPreviewBuild();
 ---
 
 <header class:list={['site-header', preview ? 'site-header--preview' : '']}>
   <div class="site-header__bar">
-    <a class="site-header__logo" href="/" aria-label="Karaft Art home">
+    <a class="site-header__logo" href={withBase('/')} aria-label="Karaft Art home">
       <BrandLogo size="header" />
     </a>
 
@@ -42,7 +44,7 @@ const activeId = currentNavId(Astro.url.pathname, current);
           NAV_ITEMS.map((item) => (
             <li>
               <a
-                href={item.href}
+                href={withBase(item.href)}
                 aria-current={activeId === item.id ? 'page' : undefined}
               >
                 {item.label}
@@ -53,15 +55,23 @@ const activeId = currentNavId(Astro.url.pathname, current);
       </ul>
     </nav>
 
-    <a
-      class="site-header__shop site-header__shop--desktop"
-      href={ETSY_SHOP_URL}
-      target="_blank"
-      rel="noopener"
-    >
-      Visit Etsy Shop ↗
-      <span class="visually-hidden"> (opens in new tab)</span>
-    </a>
+    {
+      previewBuild ? (
+        <span class="site-header__shop site-header__shop--desktop site-header__shop--inert">
+          Visit Etsy Shop
+        </span>
+      ) : (
+        <a
+          class="site-header__shop site-header__shop--desktop"
+          href={ETSY_SHOP_URL}
+          target="_blank"
+          rel="noopener"
+        >
+          Visit Etsy Shop ↗
+          <span class="visually-hidden"> (opens in new tab)</span>
+        </a>
+      )
+    }
 
     <details
       class="site-header__mobile"
@@ -86,7 +96,7 @@ const activeId = currentNavId(Astro.url.pathname, current);
               NAV_ITEMS.map((item) => (
                 <li>
                   <a
-                    href={item.href}
+                    href={withBase(item.href)}
                     aria-current={activeId === item.id ? 'page' : undefined}
                   >
                     <span>{item.label}</span>
@@ -97,15 +107,23 @@ const activeId = currentNavId(Astro.url.pathname, current);
             }
           </ul>
         </nav>
-        <a
-          class="site-header__shop site-header__shop--mobile"
-          href={ETSY_SHOP_URL}
-          target="_blank"
-          rel="noopener"
-        >
-          Visit Etsy Shop ↗
-          <span class="visually-hidden"> (opens in new tab)</span>
-        </a>
+        {
+          previewBuild ? (
+            <span class="site-header__shop site-header__shop--mobile site-header__shop--inert">
+              Visit Etsy Shop
+            </span>
+          ) : (
+            <a
+              class="site-header__shop site-header__shop--mobile"
+              href={ETSY_SHOP_URL}
+              target="_blank"
+              rel="noopener"
+            >
+              Visit Etsy Shop ↗
+              <span class="visually-hidden"> (opens in new tab)</span>
+            </a>
+          )
+        }
       </div>
     </details>
   </div>
@@ -303,6 +321,10 @@ const activeId = currentNavId(Astro.url.pathname, current);
 
   .site-header__shop {
     color: var(--color-accent);
+  }
+
+  .site-header__shop--inert {
+    cursor: default;
   }
 
   .site-header__mobile {

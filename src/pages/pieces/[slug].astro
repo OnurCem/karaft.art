@@ -10,6 +10,7 @@ import PairsWith from '../../components/PairsWith.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { absoluteSiteUrl, canonicalUrl } from '../../lib/canonical-url';
 import { isKaraftProductionBuild } from '../../lib/legal';
+import { isKaraftPreviewBuild, withBase } from '../../lib/preview';
 import {
   BUY_ON_ETSY_LABEL,
   ETSY_CHECKOUT_NOTE,
@@ -64,7 +65,8 @@ const purchasable = isPurchasable(availability);
 const buyHref = purchasable
   ? productBuyHref(etsyShareSaveUrl, etsyListingId)
   : null;
-const similarHref = categoryPath(category);
+const previewBuild = isKaraftPreviewBuild();
+const similarHref = withBase(categoryPath(category));
 const specRows = productSpecificationRows(piece.data);
 const soldOut = availability === 'sold-out';
 const renderedImages = mature
@@ -93,6 +95,7 @@ const jsonLd = productJsonLd({
   listingUrl: etsyUrl,
   listingId: etsyListingId,
   production: isKaraftProductionBuild(),
+  preview: previewBuild,
 });
 const ogChoice = productOgImage(mature, piece.data.images);
 const ogPieceImage = ogChoice.kind === 'piece' ? ogChoice.image : undefined;
@@ -183,9 +186,15 @@ const ogImageHeight = pieceOg
         <div class="product-page__cta" data-product-cta>
           {
             purchasable && buyHref ? (
-              <Button href={buyHref} external class="product-page__cta-button">
-                {BUY_ON_ETSY_LABEL}
-              </Button>
+              previewBuild ? (
+                <Button disabled class="product-page__cta-button">
+                  {BUY_ON_ETSY_LABEL}
+                </Button>
+              ) : (
+                <Button href={buyHref} external class="product-page__cta-button">
+                  {BUY_ON_ETSY_LABEL}
+                </Button>
+              )
             ) : (
               <Button href={similarHref} class="product-page__cta-button">
                 {VIEW_SIMILAR_LABEL}

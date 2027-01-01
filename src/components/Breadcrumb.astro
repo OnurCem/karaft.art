@@ -1,5 +1,6 @@
 ---
 import type { BreadcrumbItem } from '../lib/breadcrumb';
+import { withBase } from '../lib/preview';
 
 interface Props {
   items: BreadcrumbItem[];
@@ -14,12 +15,13 @@ const { items } = Astro.props;
       <ol class="breadcrumb__list">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
-          const isLink = !isLast && typeof item.href === 'string' && item.href.length > 0;
+          const href = typeof item.href === 'string' ? item.href : '';
+          const isLink = !isLast && href.length > 0;
 
           return (
             <li class="breadcrumb__item">
               {isLink ? (
-                <a href={item.href}>{item.name}</a>
+                <a href={withBase(href)}>{item.name}</a>
               ) : (
                 <span aria-current={isLast ? 'page' : undefined}>{item.name}</span>
               )}

@@ -7,6 +7,7 @@ import {
   formatLegalDate,
   shouldShowLegalDraftNotice,
 } from '../lib/legal';
+import { isKaraftPreviewBuild, withBase } from '../lib/preview';
 import type { LegalApprovalStatus, LegalSlug } from '../lib/schemas/legal';
 
 interface Props {
@@ -20,12 +21,15 @@ interface Props {
 
 const { slug, title, description, lastUpdated, approval, body } = Astro.props;
 const meta = LEGAL_PAGE_META[slug];
-const showDraftNotice = shouldShowLegalDraftNotice({
-  slug,
-  body,
-  lastUpdated,
-  approval,
-});
+const previewBuild = isKaraftPreviewBuild();
+const showDraftNotice =
+  previewBuild ||
+  shouldShowLegalDraftNotice({
+    slug,
+    body,
+    lastUpdated,
+    approval,
+  });
 const formattedDate = formatLegalDate(lastUpdated);
 ---
 
@@ -37,7 +41,7 @@ const formattedDate = formatLegalDate(lastUpdated);
   <div class="legal-shell">
     <Breadcrumb
       items={[
-        { name: 'Home', href: '/' },
+        { name: 'Home', href: withBase('/') },
         { name: meta.breadcrumb },
       ]}
     />
@@ -62,7 +66,7 @@ const formattedDate = formatLegalDate(lastUpdated);
       </div>
 
       <p class="legal-page__related">
-        <a href={meta.otherHref}>{meta.otherLabel}</a>
+        <a href={withBase(meta.otherHref)}>{meta.otherLabel}</a>
       </p>
     </article>
   </div>
