@@ -3,6 +3,9 @@ import { join } from 'node:path';
 
 const REPORT_DIRS = ['.lighthouseci', 'lighthouse-reports'];
 const ETSY_HOST_PATTERN = /(?:^|\.)(?:etsy\.com|etsystatic\.com)$/i;
+const EXPECTED_PATHS = ['/', '/mugs/', '/pieces/speckled-latte-mug/'];
+const EXPECTED_RUNS_PER_URL = 3;
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 function collectJsonFiles(directory) {
   let entries;
@@ -41,9 +44,14 @@ function isEtsyHostedUrl(url) {
   return ETSY_HOST_PATTERN.test(hostnameOf(url));
 }
 
-function networkUrls(report) {
+function networkRequestItems(report) {
   const items = report?.audits?.['network-requests']?.details?.items;
-  if (!Array.isArray(items)) {
+  return Array.isArray(items) ? items : null;
+}
+
+function networkUrls(report) {
+  const items = networkRequestItems(report);
+  if (!items) {
     return [];
   }
   return items
@@ -51,35 +59,100 @@ function networkUrls(report) {
     .filter(Boolean);
 }
 
-const reportFiles = REPORT_DIRS.flatMap((directory) => collectJsonFiles(directory));
-if (reportFiles.length === 0) {
+function isLighthouseReport(report) {
+  return Boolean(report?.lighthouseVersion && report?.audits);
+}
+
+function reportPathname(report) {
+  const candidates = [report.requestedUrl, report.finalUrl, report.finalDisplayedUrl];
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || candidate.length === 0) {
+      continue;
+    }
+    try {
+      const parsed = new URL(candidate);
+      if (!LOCAL_HOSTS.has(parsed.hostname)) {
+        continue;
+      }
+      return parsed.pathname === '' ? '/' : parsed.pathname;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+const failures = [];
+let scannedReports = 0;
+let directoriesWithReports = 0;
+
+for (const directory of REPORT_DIRS) {
+  const reportFiles = collectJsonFiles(directory);
+  const counts = new Map(EXPECTED_PATHS.map((pathname) => [pathname, 0]));
+  let directoryReports = 0;
+
+  for (const file of reportFiles) {
+    const report = JSON.parse(readFileSync(file, 'utf8'));
+    if (!isLighthouseReport(report)) {
+      continue;
+    }
+
+    directoryReports += 1;
+    scannedReports += 1;
+
+    const items = networkRequestItems(report);
+    if (!items || items.length === 0) {
+      failures.push(`${file}: missing network-request data`);
+    }
+
+    const pathname = reportPathname(report);
+    if (!pathname || !EXPECTED_PATHS.includes(pathname)) {
+      failures.push(`${file}: unexpected Lighthouse URL`);
+    } else {
+      counts.set(pathname, (counts.get(pathname) ?? 0) + 1);
+    }
+
+    const requested = [
+      report.finalDisplayedUrl,
+      report.finalUrl,
+      report.requestedUrl,
+      ...networkUrls(report),
+    ].filter((url) => typeof url === 'string' && url.length > 0);
+
+    for (const url of requested) {
+      if (isEtsyHostedUrl(url)) {
+        failures.push(`${file}: requested ${url}`);
+      }
+    }
+  }
+
+  if (directoryReports === 0) {
+    continue;
+  }
+
+  directoriesWithReports += 1;
+  for (const pathname of EXPECTED_PATHS) {
+    const count = counts.get(pathname) ?? 0;
+    if (count < EXPECTED_RUNS_PER_URL) {
+      failures.push(
+        `${directory}: expected ${EXPECTED_RUNS_PER_URL} Lighthouse reports for ${pathname}, found ${count}`,
+      );
+    }
+  }
+  if (directoryReports < EXPECTED_PATHS.length * EXPECTED_RUNS_PER_URL) {
+    failures.push(
+      `${directory}: expected ${EXPECTED_PATHS.length * EXPECTED_RUNS_PER_URL} Lighthouse reports, found ${directoryReports}`,
+    );
+  }
+}
+
+if (directoriesWithReports === 0) {
   console.error('No Lighthouse JSON reports found in .lighthouseci or lighthouse-reports.');
   process.exit(1);
 }
 
-const failures = [];
-for (const file of reportFiles) {
-  const report = JSON.parse(readFileSync(file, 'utf8'));
-  if (!report?.lighthouseVersion || !report?.audits) {
-    continue;
-  }
-
-  const requested = [
-    report.finalDisplayedUrl,
-    report.finalUrl,
-    report.requestedUrl,
-    ...networkUrls(report),
-  ].filter((url) => typeof url === 'string' && url.length > 0);
-
-  for (const url of requested) {
-    if (isEtsyHostedUrl(url)) {
-      failures.push(`${file}: requested ${url}`);
-    }
-  }
-}
-
 if (failures.length > 0) {
-  console.error('Lighthouse requested an Etsy-hosted URL:');
+  console.error('Lighthouse Etsy request scan failed:');
   for (const failure of failures) {
     console.error(`- ${failure}`);
   }
@@ -87,5 +160,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `Checked ${reportFiles.length} Lighthouse JSON files; no etsy.com or etsystatic.com requests.`,
+  `Checked ${scannedReports} Lighthouse reports; no etsy.com or etsystatic.com requests.`,
 );

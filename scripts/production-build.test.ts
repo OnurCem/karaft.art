@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,7 @@ import {
 } from '../src/lib/legal';
 import type { EtsySnapshot } from '../src/lib/schemas/snapshot';
 import { APPROVED_CONTACT_EMAIL } from '../src/lib/site';
-import { linkNodeModulesWithIsolatedCaches } from './temp-astro-project';
+import { copyTempAstroProject } from './temp-astro-project';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixtureSnapshotPath = path.join(repoRoot, 'data/fixtures/etsy-snapshot.json');
@@ -62,15 +62,7 @@ async function makeTempDir(prefix: string): Promise<string> {
  */
 async function copyProject(): Promise<string> {
   const dir = await makeTempDir('karaft-prod-build-');
-  await Promise.all([
-    cp(path.join(repoRoot, 'src'), path.join(dir, 'src'), { recursive: true }),
-    cp(path.join(repoRoot, 'data'), path.join(dir, 'data'), { recursive: true }),
-    cp(path.join(repoRoot, 'public'), path.join(dir, 'public'), { recursive: true }),
-    cp(path.join(repoRoot, 'astro.config.mjs'), path.join(dir, 'astro.config.mjs')),
-    cp(path.join(repoRoot, 'tsconfig.json'), path.join(dir, 'tsconfig.json')),
-    cp(path.join(repoRoot, 'package.json'), path.join(dir, 'package.json')),
-  ]);
-  await linkNodeModulesWithIsolatedCaches(repoRoot, dir);
+  await copyTempAstroProject(repoRoot, dir);
   return dir;
 }
 
