@@ -12,10 +12,35 @@ const PAGES = [
   '/pieces/speckled-latte-mug/',
 ] as const;
 
+async function noticeIsEffectivelyVisible(page: Page): Promise<boolean> {
+  return page.locator('[data-etsy-trademark-notice]').evaluate((element) => {
+    let current: Element | null = element;
+    while (current) {
+      const style = getComputedStyle(current);
+      if (style.display === 'none') {
+        return false;
+      }
+      if (style.visibility === 'hidden' || style.visibility === 'collapse') {
+        return false;
+      }
+      if (style.contentVisibility === 'hidden') {
+        return false;
+      }
+      if (Number(style.opacity) < 1) {
+        return false;
+      }
+      current = current.parentElement;
+    }
+    const box = element.getBoundingClientRect();
+    return box.width > 0 && box.height > 0;
+  });
+}
+
 async function expectProminentNotice(page: Page): Promise<void> {
   const notice = page.locator('[data-etsy-trademark-notice]');
   await notice.scrollIntoViewIfNeeded();
   await expect(notice).toBeVisible();
+  expect(await noticeIsEffectivelyVisible(page)).toBe(true);
   await expect(notice).toHaveText(ETSY_TRADEMARK_NOTICE);
   await expect(notice).toHaveCSS('font-size', '16px');
   await expect(notice).toHaveCSS('line-height', '24px');
@@ -52,3 +77,15 @@ for (const viewport of [
     await expectProminentNotice(page);
   });
 }
+
+test('fails when a parent footer is nearly transparent', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expectProminentNotice(page);
+
+  await page.locator('footer.site-footer').evaluate((footer) => {
+    (footer as HTMLElement).style.opacity = '0.05';
+  });
+
+  expect(await noticeIsEffectivelyVisible(page)).toBe(false);
+});

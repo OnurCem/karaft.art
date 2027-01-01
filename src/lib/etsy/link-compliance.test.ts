@@ -70,6 +70,29 @@ describe('Etsy href allow rule', () => {
   it('rejects a listing URL with a trailing slash after the slug', () => {
     expect(isAllowedEtsyHref(`${LISTING}/`)).toBe(false);
   });
+
+  it('requires the T-027b canonical listing format', () => {
+    expect(isAllowedEtsyHref(`${SHOP}/`)).toBe(true);
+    expect(
+      isAllowedEtsyHref('https://karaftart.etsy.com/listing/9000000001'),
+    ).toBe(false);
+    expect(
+      isAllowedEtsyHref(
+        'https://karaftart.etsy.com/listing/9000000001/speckled%2Dlatte%2Dmug',
+      ),
+    ).toBe(false);
+    expect(isAllowedEtsyHref(`${LISTING}/extra`)).toBe(false);
+    expect(
+      isAllowedEtsyHref(
+        'HTTPS://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedEtsyHref(
+        'https://KARAFTART.ETSY.COM/listing/9000000001/speckled-latte-mug',
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('compliant fixture', () => {
@@ -495,6 +518,36 @@ describe('T-026b scanner hardening fixtures', () => {
         ),
       ).some((rule) => rule === 'etsy-href' || rule === 'etsy-url-outside-anchor' || rule === 'json-ld'),
     ).toBe(true);
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'Organization',
+            sameAs: [LISTING],
+          })}</script>`,
+        ),
+      ),
+    ).toContain('json-ld');
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'OnlineStore',
+            sameAs: ['https://www.instagram.com/karaftart/'],
+          })}</script>`,
+        ),
+      ),
+    ).toContain('json-ld');
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': ['LocalBusiness', 'Store'],
+            sameAs: ['https://example.com'],
+          })}</script>`,
+        ),
+      ),
+    ).toContain('json-ld');
   });
 
   it('fails AggregateOffer and other offer-like urls that break the Etsy rule', () => {
@@ -527,6 +580,16 @@ describe('T-026b scanner hardening fixtures', () => {
         ),
       ),
     ).toContain('etsy-href');
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'Product',
+            offers: { url: 'https://example.com/offer' },
+          })}</script>`,
+        ),
+      ),
+    ).toContain('etsy-href');
   });
 
   it('fails off-site form actions that use backslashes', () => {
@@ -543,6 +606,14 @@ describe('T-026b scanner hardening fixtures', () => {
     expect(
       rulesOf(
         compliantPage('<form action="https:\\\\example.com\\collect"></form>'),
+      ),
+    ).toContain('form-action');
+    expect(
+      rulesOf(compliantPage('<form action="/\t/example.com"></form>')),
+    ).toContain('form-action');
+    expect(
+      rulesOf(
+        compliantPage('<button formaction="/\t/example.com">Send</button>'),
       ),
     ).toContain('form-action');
   });
@@ -605,5 +676,61 @@ describe('T-026b scanner hardening fixtures', () => {
         contents: '/shop\n  Refresh: 0;url=https://example.com\n',
       }).map((issue) => issue.rule),
     ).toContain('hosting-redirect');
+  });
+
+  it('fails dynamic Worker redirect destinations and allows a same-origin relative literal', () => {
+    expect(
+      scanRedirectConfig({
+        filename: 'worker/index.ts',
+        contents: 'export default { fetch() { return Response.redirect("/mugs/"); } }',
+      }),
+    ).toEqual([]);
+    expect(
+      scanRedirectConfig({
+        filename: '_worker.js',
+        contents: 'export default { fetch() { return Response.redirect(target); } }',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: '_worker.js',
+        contents:
+          'export default { fetch() { return new Response(null, { headers: { Location: target } }); } }',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: 'worker.ts',
+        contents:
+          'const headers = new Headers();\nheaders.set("Location", env.SHOP_URL);\nreturn new Response(null, { headers });',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: 'functions/shop.ts',
+        contents:
+          'export function onRequest() { return new Response(null, { headers: { Location: `/shop` } }); }',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: 'src/worker.ts',
+        contents:
+          'const headers = new Headers([["Location", destination]]);\nreturn new Response(null, { headers });',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: 'worker.js',
+        contents:
+          'const headers = new Headers([["Location", "https://example.com"]]);\nreturn new Response(null, { headers });',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: '_headers',
+        contents: '/shop\n  Location: /mugs/\n',
+      }),
+    ).toEqual([]);
   });
 });

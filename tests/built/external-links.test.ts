@@ -3,14 +3,13 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'node-html-parser';
 import { describe, expect, it } from 'vitest';
+import { isKaraftCanonicalListingUrl } from '../../src/lib/etsy/share-save';
 import { APPROVED_CONTACT_EMAIL } from '../../src/lib/site';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const distDir = join(repoRoot, 'dist');
 
 const ETSY_SHOP_HREF = 'https://karaftart.etsy.com';
-const ETSY_LISTING_HREF_PATTERN =
-  /^https:\/\/karaftart\.etsy\.com\/listing\/\d+(?:\/[A-Za-z0-9._~-]+)?$/;
 
 /**
  * Approved contact mailto links. Driven by the single site config constant,
@@ -95,7 +94,11 @@ function hasQueryFragmentOrTrailingMarker(href: string): boolean {
 }
 
 function isAllowedEtsyHref(href: string): boolean {
-  return href === ETSY_SHOP_HREF || ETSY_LISTING_HREF_PATTERN.test(href);
+  return (
+    href === ETSY_SHOP_HREF ||
+    href === `${ETSY_SHOP_HREF}/` ||
+    isKaraftCanonicalListingUrl(href)
+  );
 }
 
 function isStyleguidePage(pagePath: string): boolean {
@@ -255,6 +258,18 @@ describe('built pages external-link scan', () => {
     expect(
       isAllowedExternalHref(
         'https://karaftart.etsy.com/listing/9000000001?ref=share',
+        'index.html',
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedExternalHref(
+        'https://karaftart.etsy.com/listing/9000000001',
+        'index.html',
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedExternalHref(
+        'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug/',
         'index.html',
       ),
     ).toBe(false);
