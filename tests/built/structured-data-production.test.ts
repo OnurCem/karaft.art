@@ -52,7 +52,7 @@ async function approveLegalCopy(projectDir: string): Promise<void> {
     const original = await readFile(filePath, 'utf8');
     const approved = original
       .replace('approval: pending', 'approval: approved')
-      .replaceAll(CONTACT_EMAIL_PLACEHOLDER, 'studio@example.test')
+      .replaceAll(CONTACT_EMAIL_PLACEHOLDER, 'production-fixture@karaft.invalid')
       .replaceAll(LEGAL_NAME_PLACEHOLDER, 'Karaft Art')
       .replaceAll(HOSTING_PROVIDER_PLACEHOLDER, 'Example Hosting');
     await writeFile(filePath, approved);

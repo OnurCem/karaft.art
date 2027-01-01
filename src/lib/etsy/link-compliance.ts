@@ -1,5 +1,8 @@
 import { parse, type HTMLElement } from 'node-html-parser';
-import { KARAFT_ETSY_HOST } from './share-save';
+import {
+  isKaraftCanonicalListingUrl,
+  KARAFT_ETSY_HOST,
+} from './share-save';
 import {
   APPROVED_CONTACT_EMAIL,
   ETSY_TRADEMARK_NOTICE,
@@ -55,8 +58,10 @@ export const REDIRECT_CONFIG_FILENAMES = [
   'worker.ts',
 ] as const;
 
-const SHOP_PATHS = new Set(['', '/']);
-const LISTING_PATH_PATTERN = /^\/listing\/\d+(?:\/[A-Za-z0-9._~-]+)?\/?$/;
+const SHOP_HREFS = new Set([
+  `https://${KARAFT_ETSY_HOST}`,
+  `https://${KARAFT_ETSY_HOST}/`,
+]);
 const ETSY_URL_PATTERN =
   /(?:https?:)?\/\/(?:[^\s"'<>\\]*\.)?etsy\.com(?::\d+)?(?:\/[^\s"'<>\\]*)?/gi;
 const ABSOLUTE_URL_PATTERN = /(?:https?:)?\/\/[^\s"'<>\\]+/gi;
@@ -67,6 +72,19 @@ const LOCATION_ALIAS_PATTERN =
 const WINDOW_OPEN_PATTERN = /\bwindow\s*\.\s*open\s*\(|\bopen\s*\(\s*['"]https?:/i;
 const QR_HINT_PATTERN = /(?:^|[^a-z])qr(?:[-_]?code)?(?:[^a-z]|$)/i;
 const SITE_HOSTS = new Set(['karaft.art', 'www.karaft.art']);
+
+/**
+ * Extra Organization sameAs URLs besides the shop root.
+ * Empty: only https://karaftart.etsy.com (optional trailing slash) is allowed.
+ */
+export const ORGANIZATION_SAME_AS_ALLOWLIST: readonly string[] = [];
+
+const ORGANIZATION_TYPE_NAMES = new Set([
+  'Organization',
+  'OnlineStore',
+  'Store',
+  'LocalBusiness',
+]);
 
 export interface ComplianceIssue {
   rule: string;
@@ -135,41 +153,15 @@ function looksLikeEtsyUrl(value: string): boolean {
 }
 
 /**
- * Production Etsy hrefs: https on karaftart.etsy.com, shop or listing path,
- * with no query, fragment, userinfo or port.
+ * Production Etsy hrefs: the shop root, or the T-027b canonical listing URL
+ * `https://karaftart.etsy.com/listing/<id>/<slug>` with a required slug,
+ * lowercase scheme and host, and no trailing slash, encoding or extra segments.
  */
 export function isAllowedEtsyHref(href: string): boolean {
   if (href !== href.trim() || href.length === 0) {
     return false;
   }
-  if (/[?#]/.test(href)) {
-    return false;
-  }
-  if (/^https:\/\/[^/]*:/i.test(href) || href.includes('@')) {
-    return false;
-  }
-
-  let url: URL;
-  try {
-    url = new URL(href);
-  } catch {
-    return false;
-  }
-
-  if (url.protocol !== 'https:') {
-    return false;
-  }
-  if (url.hostname !== ETSY_LINK_HOST) {
-    return false;
-  }
-  if (url.username !== '' || url.password !== '' || url.port !== '') {
-    return false;
-  }
-  if (url.search !== '' || url.hash !== '') {
-    return false;
-  }
-
-  return SHOP_PATHS.has(url.pathname) || LISTING_PATH_PATTERN.test(url.pathname);
+  return SHOP_HREFS.has(href) || isKaraftCanonicalListingUrl(href);
 }
 
 function allowedMailtoHref(): string | null {
@@ -205,23 +197,49 @@ function isJsonLdScript(node: HTMLElement): boolean {
   return (node.getAttribute('type') ?? '').toLowerCase() === 'application/ld+json';
 }
 
-function jsonLdTypeIncludes(value: unknown, expected: string): boolean {
+function jsonLdTypeNames(value: unknown): string[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return [];
+  }
+  const type = (value as { '@type'?: unknown })['@type'];
+  if (typeof type === 'string') {
+    return [type];
+  }
+  if (Array.isArray(type)) {
+    return type.filter((item): item is string => typeof item === 'string');
+  }
+  return [];
+}
+
+function isUntypedObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      jsonLdTypeNames(value).length === 0,
+  );
+}
+
+function isOfferObject(value: unknown, key: string | null = null): boolean {
+  if (jsonLdTypeNames(value).some((type) => type === 'Offer' || type.endsWith('Offer'))) {
+    return true;
+  }
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return false;
   }
-  const type = (value as { '@type'?: unknown })['@type'];
-  if (type === expected) {
+  const record = value as Record<string, unknown>;
+  if ('lowPrice' in record || 'highPrice' in record || 'offerCount' in record) {
     return true;
   }
-  return Array.isArray(type) && type.includes(expected);
-}
-
-function isOfferObject(value: unknown): boolean {
-  return jsonLdTypeIncludes(value, 'Offer');
+  return key === 'offers' && isUntypedObject(value) && 'url' in record;
 }
 
 function isOrganizationObject(value: unknown): boolean {
-  return jsonLdTypeIncludes(value, 'Organization');
+  return jsonLdTypeNames(value).some((type) => ORGANIZATION_TYPE_NAMES.has(type));
+}
+
+function isAllowedOrganizationSameAs(url: string): boolean {
+  return SHOP_HREFS.has(url) || ORGANIZATION_SAME_AS_ALLOWLIST.includes(url);
 }
 
 function isAllowedJsonLdEtsyUrl(
@@ -235,7 +253,11 @@ function isAllowedJsonLdEtsyUrl(
   if (parentKind === 'offer' && key === 'url') {
     return true;
   }
-  return parentKind === 'organization' && key === 'sameAs';
+  return (
+    parentKind === 'organization' &&
+    key === 'sameAs' &&
+    isAllowedOrganizationSameAs(url)
+  );
 }
 
 function scanJsonLdValue(
@@ -251,6 +273,19 @@ function scanJsonLdValue(
         issue(
           'etsy-href',
           `JSON-LD offer url must be a plain Share & Save href: ${value}`,
+          page,
+        ),
+      );
+    }
+    if (
+      parentKind === 'organization' &&
+      key === 'sameAs' &&
+      !isAllowedOrganizationSameAs(value)
+    ) {
+      issues.push(
+        issue(
+          'json-ld',
+          `JSON-LD Organization sameAs must be the shop URL or the allowlist: ${value}`,
           page,
         ),
       );
@@ -277,7 +312,7 @@ function scanJsonLdValue(
   }
 
   if (value && typeof value === 'object') {
-    const nextKind = isOfferObject(value)
+    const nextKind = isOfferObject(value, key)
       ? 'offer'
       : isOrganizationObject(value)
         ? 'organization'
@@ -626,8 +661,20 @@ function scanQrCodes(
   }
 }
 
+function stripBrowserUrlNoise(value: string): string {
+  return decodeHtml(value)
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .trim();
+}
+
+function normalizeFormDestination(value: string): string {
+  return decodeHtml(value)
+    .replace(/[\u0000-\u001F\u007F\s]/g, '')
+    .replace(/\\/g, '/');
+}
+
 function isOffsiteDestination(value: string): boolean {
-  const decoded = decodeHtml(value).trim();
+  const decoded = value.trim();
   if (decoded.length === 0 || decoded.startsWith('#') || decoded.startsWith('?')) {
     return false;
   }
@@ -654,6 +701,7 @@ function scanDangerousAttributes(
     const tag = node.tagName.toLowerCase();
     for (const { name, value } of attributeValues(node)) {
       const decoded = decodeHtml(value).trim();
+      const browserUrl = stripBrowserUrlNoise(value);
       if (name.startsWith('on')) {
         issues.push(
           issue('script-location', `<${tag} ${name}> inline handler is not allowed`, page),
@@ -662,7 +710,7 @@ function scanDangerousAttributes(
       if (name === 'ping') {
         issues.push(issue('ping', `<${tag} ping> is not allowed: ${decoded}`, page));
       }
-      if (/^javascript:/i.test(decoded)) {
+      if (/^javascript:/i.test(browserUrl)) {
         issues.push(
           issue(
             'script-location',
@@ -675,11 +723,15 @@ function scanDangerousAttributes(
         (tag === 'form' && name === 'action') ||
         name === 'formaction'
       ) {
-        if (isOffsiteDestination(decoded) || looksLikeEtsyUrl(decoded)) {
+        const formDestination = normalizeFormDestination(value);
+        if (
+          isOffsiteDestination(formDestination) ||
+          looksLikeEtsyUrl(formDestination)
+        ) {
           issues.push(
             issue(
               'form-action',
-              `<${tag} ${name}> posts off-site: ${decoded}`,
+              `<${tag} ${name}> posts off-site: ${formDestination}`,
               page,
             ),
           );
@@ -705,12 +757,69 @@ function scanCssText(
   }
 }
 
-function cssRuleBodies(css: string, className: string): string[] {
-  const pattern = new RegExp(
-    `\\.${className}(?:\\[data-astro-cid-[^\\]]+\\])?\\s*\\{([^}]*)\\}`,
-    'g',
+interface CssRule {
+  selector: string;
+  body: string;
+}
+
+function extractCssRules(css: string): CssRule[] {
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules: CssRule[] = [];
+  let index = 0;
+
+  while (index < stripped.length) {
+    const open = stripped.indexOf('{', index);
+    if (open === -1) {
+      break;
+    }
+    const selector = stripped.slice(index, open).trim();
+    let depth = 1;
+    let cursor = open + 1;
+    while (cursor < stripped.length && depth > 0) {
+      const char = stripped[cursor];
+      if (char === '{') {
+        depth += 1;
+      } else if (char === '}') {
+        depth -= 1;
+      }
+      cursor += 1;
+    }
+    const body = stripped.slice(open + 1, cursor - 1);
+    if (selector.startsWith('@')) {
+      rules.push(...extractCssRules(body));
+    } else if (selector.length > 0) {
+      rules.push({ selector, body });
+    }
+    index = cursor;
+  }
+
+  return rules;
+}
+
+function selectorTargetsClass(selector: string, className: string): boolean {
+  const classPattern = new RegExp(`\\.${className}(?![A-Za-z0-9_-])`);
+  return selector.split(',').some((part) => classPattern.test(part));
+}
+
+function selectorTargetsNotice(selector: string): boolean {
+  return (
+    selectorTargetsClass(selector, 'site-footer__notice') ||
+    selector
+      .split(',')
+      .some((part) => /\[data-etsy-trademark-notice(?:\s*=[^\]]+)?\]/.test(part))
   );
-  return [...css.matchAll(pattern)].map((match) => match[1] ?? '');
+}
+
+function cssRuleBodies(css: string, className: string): string[] {
+  return extractCssRules(css)
+    .filter((rule) => selectorTargetsClass(rule.selector, className))
+    .map((rule) => rule.body);
+}
+
+function noticeCssRuleBodies(css: string): string[] {
+  return extractCssRules(css)
+    .filter((rule) => selectorTargetsNotice(rule.selector))
+    .map((rule) => rule.body);
 }
 
 function declarationValue(rule: string, property: string): string | null {
@@ -733,8 +842,20 @@ function styleHides(style: string): boolean {
   return false;
 }
 
+function parentElement(node: HTMLElement): HTMLElement | null {
+  const parent = node.parentNode;
+  if (
+    parent instanceof Object &&
+    'tagName' in parent &&
+    typeof (parent as HTMLElement).tagName === 'string'
+  ) {
+    return parent as HTMLElement;
+  }
+  return null;
+}
+
 function nodeIsConcealed(node: HTMLElement): boolean {
-  if (node.hasAttribute('hidden')) {
+  if (node.hasAttribute('hidden') || node.hasAttribute('inert')) {
     return true;
   }
   if ((node.getAttribute('aria-hidden') ?? '').toLowerCase() === 'true') {
@@ -743,15 +864,37 @@ function nodeIsConcealed(node: HTMLElement): boolean {
   return styleHides(node.getAttribute('style') ?? '');
 }
 
+function noticeIsInSummaryOf(
+  notice: HTMLElement,
+  details: HTMLElement,
+): boolean {
+  let current: HTMLElement | null = notice;
+  while (current && current !== details) {
+    if (
+      current.tagName?.toLowerCase() === 'summary' &&
+      parentElement(current) === details
+    ) {
+      return true;
+    }
+    current = parentElement(current);
+  }
+  return false;
+}
+
 function noticeOrAncestorConcealed(notice: HTMLElement): boolean {
   let current: HTMLElement | null = notice;
   while (current) {
     if (nodeIsConcealed(current)) {
       return true;
     }
-    current = current.parentNode instanceof Object && 'tagName' in current.parentNode
-      ? (current.parentNode as HTMLElement)
-      : null;
+    if (
+      current.tagName?.toLowerCase() === 'details' &&
+      !current.hasAttribute('open') &&
+      !noticeIsInSummaryOf(notice, current)
+    ) {
+      return true;
+    }
+    current = parentElement(current);
   }
   return false;
 }
@@ -821,7 +964,7 @@ function scanFooter(
   }
 
   const footerRules = cssRuleBodies(css, 'site-footer');
-  const noticeRules = cssRuleBodies(css, 'site-footer__notice');
+  const noticeRules = noticeCssRuleBodies(css);
   if (footerRules.length === 0) {
     issues.push(
       issue('footer-notice', 'missing .site-footer rule for --color-surface', page),
@@ -938,11 +1081,14 @@ function collectAllowedJsonLdUrls(value: unknown, allowed: Set<string>): void {
       allowed.add(url);
     }
   }
+  if (isUntypedObject(value) && typeof value.url === 'string' && isAllowedEtsyHref(value.url)) {
+    allowed.add(value.url);
+  }
   if (isOrganizationObject(value)) {
     const sameAs = (value as { sameAs?: unknown }).sameAs;
     const urls = Array.isArray(sameAs) ? sameAs : [sameAs];
     for (const url of urls) {
-      if (typeof url === 'string' && isAllowedEtsyHref(url)) {
+      if (typeof url === 'string' && isAllowedOrganizationSameAs(url)) {
         allowed.add(url);
       }
     }
@@ -1115,6 +1261,122 @@ function scanTomlRedirects(contents: string, filename: string, issues: Complianc
   }
 }
 
+function isSameOriginRelativePath(value: string): boolean {
+  const destination = value.trim();
+  return (
+    destination.startsWith('/') &&
+    !destination.startsWith('//') &&
+    !destination.startsWith('/\\')
+  );
+}
+
+function parseJsStringLiteral(source: string): string | null {
+  const trimmed = source.trim();
+  const match = trimmed.match(/^(['"])([^'"]*)\1$/);
+  return match?.[2] ?? null;
+}
+
+function rejectDynamicOrExternalRedirect(
+  filename: string,
+  kind: string,
+  rawDestination: string,
+  issues: ComplianceIssue[],
+): void {
+  const literal = parseJsStringLiteral(rawDestination);
+  if (literal !== null && isSameOriginRelativePath(literal)) {
+    return;
+  }
+  issues.push(
+    issue(
+      'hosting-redirect',
+      `${filename} ${kind} destination is not a same-origin relative path literal: ${rawDestination.trim()}`,
+    ),
+  );
+}
+
+function scanWorkerRedirectSource(
+  contents: string,
+  filename: string,
+  issues: ComplianceIssue[],
+): void {
+  for (const match of contents.matchAll(
+    /(?:Response\s*\.\s*)?redirect\s*\(\s*([^,\)]+)/gi,
+  )) {
+    if (match[1]) {
+      rejectDynamicOrExternalRedirect(
+        filename,
+        'Response.redirect',
+        match[1],
+        issues,
+      );
+    }
+  }
+
+  for (const match of contents.matchAll(
+    /(?:^|[^A-Za-z])(?:Location|['"]Location['"])\s*[:=]\s*([^,}\]\n]+)/gi,
+  )) {
+    if (match[1]) {
+      rejectDynamicOrExternalRedirect(filename, 'Location', match[1], issues);
+    }
+  }
+  for (const match of contents.matchAll(
+    /\.\s*(?:set|append)\s*\(\s*(['"`])Location\1\s*,\s*([^,\)]+)/gi,
+  )) {
+    if (match[2]) {
+      rejectDynamicOrExternalRedirect(filename, 'Location', match[2], issues);
+    }
+  }
+  for (const match of contents.matchAll(
+    /\[\s*(['"`])Location\1\s*,\s*([^\]\n]+)\]/gi,
+  )) {
+    if (match[2]) {
+      rejectDynamicOrExternalRedirect(filename, 'Location', match[2], issues);
+    }
+  }
+
+  if (
+    /(?:^|[^A-Za-z])(?:Refresh|['"]Refresh['"])\s*[:=]/i.test(contents) ||
+    /\.\s*(?:set|append)\s*\(\s*(['"`])Refresh\1/i.test(contents) ||
+    /\[\s*(['"`])Refresh\1\s*,/i.test(contents)
+  ) {
+    issues.push(
+      issue('hosting-redirect', `${filename} sets a Refresh header`),
+    );
+  }
+
+  if (/etsy\.com/i.test(contents) && /redirect/i.test(contents)) {
+    issues.push(issue('hosting-redirect', `${filename} redirects to an Etsy host`));
+  }
+}
+
+export function wranglerMainEntry(contents: string): string | null {
+  const toml = contents.match(/^\s*main\s*=\s*["']([^"']+)["']/m);
+  if (toml?.[1]) {
+    return toml[1];
+  }
+  const json = contents.match(/"main"\s*:\s*["']([^"']+)["']/);
+  return json?.[1] ?? null;
+}
+
+export function isHostingRedirectScanPath(relativePath: string): boolean {
+  const normalized = relativePath.replaceAll('\\', '/');
+  const base = normalized.split('/').pop() ?? normalized;
+  if ((REDIRECT_CONFIG_FILENAMES as readonly string[]).includes(base)) {
+    return true;
+  }
+  if (
+    normalized === 'worker' ||
+    normalized.startsWith('worker/') ||
+    normalized.includes('/worker/') ||
+    normalized === 'functions' ||
+    normalized.startsWith('functions/') ||
+    normalized.includes('/functions/')
+  ) {
+    return /\.(?:js|ts|mjs|cjs)$/.test(base);
+  }
+  return /^src\/worker[^/]*\.(?:js|ts|mjs)$/.test(normalized);
+}
+
 export function scanRedirectConfig(input: RedirectScanInput): ComplianceIssue[] {
   const issues: ComplianceIssue[] = [];
   const filename = input.filename.replaceAll('\\', '/');
@@ -1128,9 +1390,26 @@ export function scanRedirectConfig(input: RedirectScanInput): ComplianceIssue[] 
   if (base === '_headers') {
     for (const rawLine of contents.split(/\r?\n/)) {
       const line = rawLine.replace(/#.*$/, '').trim();
+      const refresh = line.match(/^refresh\s*:\s*(.+)$/i);
+      if (refresh) {
+        issues.push(
+          issue(
+            'hosting-redirect',
+            `${filename} sets a Refresh header: ${refresh[1] ?? ''}`,
+          ),
+        );
+        continue;
+      }
       const location = line.match(/^location\s*:\s*(.+)$/i);
       if (location?.[1]) {
-        scanRedirectDestination(location[1], filename, issues);
+        if (!isSameOriginRelativePath(location[1].trim().replace(/^['"]|['"]$/g, ''))) {
+          issues.push(
+            issue(
+              'hosting-redirect',
+              `${filename} Location destination is not a same-origin relative path literal: ${location[1]}`,
+            ),
+          );
+        }
       } else if (looksLikeEtsyUrl(line) || destinationLooksExternal(line)) {
         scanRedirectDestination(line, filename, issues);
       }
@@ -1157,16 +1436,7 @@ export function scanRedirectConfig(input: RedirectScanInput): ComplianceIssue[] 
     return issues;
   }
   if (base.endsWith('.js') || base.endsWith('.ts') || base.endsWith('.mjs')) {
-    for (const match of contents.matchAll(
-      /(?:Response\.redirect|redirect)\s*\(\s*['"]([^'"]+)['"]/gi,
-    )) {
-      if (match[1]) {
-        scanRedirectDestination(match[1], filename, issues);
-      }
-    }
-    if (/etsy\.com/i.test(contents) && /redirect/i.test(contents)) {
-      issues.push(issue('hosting-redirect', `${filename} redirects to an Etsy host`));
-    }
+    scanWorkerRedirectSource(contents, filename, issues);
     return issues;
   }
   scanTomlRedirects(contents, filename, issues);

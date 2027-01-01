@@ -5,9 +5,10 @@ import { parse } from 'node-html-parser';
 import { describe, expect, it } from 'vitest';
 import {
   formatComplianceIssues,
-  REDIRECT_CONFIG_FILENAMES,
+  isHostingRedirectScanPath,
   scanHtmlForEtsyCompliance,
   scanRedirectConfig,
+  wranglerMainEntry,
 } from '../../src/lib/etsy/link-compliance';
 import { APPROVED_CONTACT_EMAIL } from '../../src/lib/site';
 
@@ -72,7 +73,6 @@ function linkedScripts(pageFile: string, html: string): string[] {
 }
 
 function findRedirectConfigs(): string[] {
-  const names = new Set<string>(REDIRECT_CONFIG_FILENAMES);
   const roots = [repoRoot, join(repoRoot, 'public'), distDir];
   const found: string[] = [];
 
@@ -80,8 +80,26 @@ function findRedirectConfigs(): string[] {
     if (!existsSync(root)) {
       continue;
     }
-    for (const file of collectFiles(root, (name) => names.has(name))) {
-      found.push(file);
+    for (const file of collectFiles(root, () => true)) {
+      const relativePath = relative(root, file).replaceAll('\\', '/');
+      if (isHostingRedirectScanPath(relativePath) || isHostingRedirectScanPath(relative(repoRoot, file))) {
+        found.push(file);
+      }
+    }
+  }
+
+  for (const wranglerName of ['wrangler.toml', 'wrangler.json', 'wrangler.jsonc']) {
+    const wranglerPath = join(repoRoot, wranglerName);
+    if (!existsSync(wranglerPath)) {
+      continue;
+    }
+    const main = wranglerMainEntry(readFileSync(wranglerPath, 'utf8'));
+    if (!main) {
+      continue;
+    }
+    const mainPath = join(repoRoot, main);
+    if (existsSync(mainPath)) {
+      found.push(mainPath);
     }
   }
 

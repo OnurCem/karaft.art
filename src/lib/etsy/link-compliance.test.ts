@@ -13,6 +13,8 @@ const NOTICE =
 const SHOP = 'https://karaftart.etsy.com';
 const LISTING =
   'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug';
+/** Reserved .invalid address that can never become the approved contact. */
+const NEVER_APPROVED_MAILTO = 'mailto:scanner-negative@karaft.invalid';
 
 const COMPLIANT_CSS = `
 :root { --color-text: #1F1D1A; --color-surface: #F2EDE4; }
@@ -64,6 +66,33 @@ describe('Etsy href allow rule', () => {
     expect(isAllowedEtsyHref('http://karaftart.etsy.com')).toBe(false);
     expect(isAllowedEtsyHref('https://www.etsy.com/shop/KaraftArt')).toBe(false);
   });
+
+  it('rejects a listing URL with a trailing slash after the slug', () => {
+    expect(isAllowedEtsyHref(`${LISTING}/`)).toBe(false);
+  });
+
+  it('requires the T-027b canonical listing format', () => {
+    expect(isAllowedEtsyHref(`${SHOP}/`)).toBe(true);
+    expect(
+      isAllowedEtsyHref('https://karaftart.etsy.com/listing/9000000001'),
+    ).toBe(false);
+    expect(
+      isAllowedEtsyHref(
+        'https://karaftart.etsy.com/listing/9000000001/speckled%2Dlatte%2Dmug',
+      ),
+    ).toBe(false);
+    expect(isAllowedEtsyHref(`${LISTING}/extra`)).toBe(false);
+    expect(
+      isAllowedEtsyHref(
+        'HTTPS://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedEtsyHref(
+        'https://KARAFTART.ETSY.COM/listing/9000000001/speckled-latte-mug',
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('compliant fixture', () => {
@@ -93,6 +122,22 @@ describe('negative fixtures for each Etsy compliance rule', () => {
     ).toContain('etsy-href');
     expect(
       rulesOf(compliantPage('<a href="http://karaftart.etsy.com">Shop</a>')),
+    ).toContain('etsy-href');
+  });
+
+  it('fails a listing href with a trailing slash after the slug', () => {
+    expect(
+      rulesOf(compliantPage(`<a href="${LISTING}/">Buy</a>`)),
+    ).toContain('etsy-href');
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'Product',
+            offers: { '@type': 'Offer', url: `${LISTING}/` },
+          })}</script>`,
+        ),
+      ),
     ).toContain('etsy-href');
   });
 
@@ -321,9 +366,12 @@ describe('negative fixtures for each Etsy compliance rule', () => {
   });
 
   it('fails mailto links that are not the approved plain address', () => {
+    expect(NEVER_APPROVED_MAILTO.endsWith('.invalid')).toBe(true);
+    expect(APPROVED_CONTACT_EMAIL).not.toBe('scanner-negative@karaft.invalid');
     expect(
-      rulesOf(compliantPage('<a href="mailto:studio@example.test">Email</a>')),
+      rulesOf(compliantPage(`<a href="${NEVER_APPROVED_MAILTO}">Email</a>`)),
     ).toContain('mailto');
+    expect(isAllowedMailtoHref(NEVER_APPROVED_MAILTO)).toBe(false);
     if (APPROVED_CONTACT_EMAIL.trim().length > 0) {
       expect(isAllowedMailtoHref(`mailto:${APPROVED_CONTACT_EMAIL}`)).toBe(true);
       expect(
@@ -331,14 +379,15 @@ describe('negative fixtures for each Etsy compliance rule', () => {
           compliantPage(`<a href="mailto:${APPROVED_CONTACT_EMAIL}">Email</a>`),
         ),
       ).not.toContain('mailto');
-    } else {
-      expect(isAllowedMailtoHref('mailto:studio@example.test')).toBe(false);
     }
     expect(
-      isAllowedMailtoHref(
-        `mailto:${APPROVED_CONTACT_EMAIL || 'studio@example.test'}?subject=hello`,
-      ),
+      isAllowedMailtoHref(`${NEVER_APPROVED_MAILTO}?subject=hello`),
     ).toBe(false);
+    if (APPROVED_CONTACT_EMAIL.trim().length > 0) {
+      expect(
+        isAllowedMailtoHref(`mailto:${APPROVED_CONTACT_EMAIL}?subject=hello`),
+      ).toBe(false);
+    }
   });
 
   it('fails ping attributes and off-site form posts', () => {
@@ -403,5 +452,285 @@ describe('hosting redirect configs', () => {
         contents: '/shop\n  Location: https://example.com\n',
       }).map((issue) => issue.rule),
     ).toContain('hosting-redirect');
+  });
+});
+
+describe('T-026b scanner hardening fixtures', () => {
+  it('fails compound and descendant selectors that override the notice', () => {
+    expect(
+      rulesOf(compliantPage(), {
+        css: `
+          ${COMPLIANT_CSS}
+          .site-footer__notice.x { font-size: 12px; }
+        `,
+      }),
+    ).toContain('footer-notice');
+    expect(
+      rulesOf(compliantPage(), {
+        css: `
+          ${COMPLIANT_CSS}
+          footer p.site-footer__notice { font-size: 12px; }
+        `,
+      }),
+    ).toContain('footer-notice');
+    expect(
+      rulesOf(compliantPage(), {
+        css: `
+          ${COMPLIANT_CSS}
+          .site-footer .site-footer__notice { color: var(--color-muted); }
+        `,
+      }),
+    ).toContain('footer-notice');
+  });
+
+  it('fails a notice hidden by an inert ancestor or a closed details ancestor', () => {
+    const inertHtml = compliantPage().replace(
+      '<footer class="site-footer">',
+      '<div inert><footer class="site-footer">',
+    ).replace('</footer>', '</footer></div>');
+    expect(rulesOf(inertHtml)).toContain('footer-notice');
+
+    const closedDetailsHtml = compliantPage().replace(
+      '<footer class="site-footer">',
+      '<details><summary>Legal</summary><footer class="site-footer">',
+    ).replace('</footer>', '</footer></details>');
+    expect(rulesOf(closedDetailsHtml)).toContain('footer-notice');
+  });
+
+  it('fails Organization sameAs entries that are not the Etsy shop or allowlisted', () => {
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'Organization',
+            sameAs: [SHOP, 'https://www.instagram.com/karaftart/'],
+          })}</script>`,
+        ),
+      ),
+    ).toContain('json-ld');
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'Organization',
+            sameAs: ['https://www.etsy.com/shop/KaraftArt'],
+          })}</script>`,
+        ),
+      ).some((rule) => rule === 'etsy-href' || rule === 'etsy-url-outside-anchor' || rule === 'json-ld'),
+    ).toBe(true);
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'Organization',
+            sameAs: [LISTING],
+          })}</script>`,
+        ),
+      ),
+    ).toContain('json-ld');
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'OnlineStore',
+            sameAs: ['https://www.instagram.com/karaftart/'],
+          })}</script>`,
+        ),
+      ),
+    ).toContain('json-ld');
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': ['LocalBusiness', 'Store'],
+            sameAs: ['https://example.com'],
+          })}</script>`,
+        ),
+      ),
+    ).toContain('json-ld');
+  });
+
+  it('fails AggregateOffer and other offer-like urls that break the Etsy rule', () => {
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'Product',
+            offers: {
+              '@type': 'AggregateOffer',
+              url: 'https://www.etsy.com/listing/9000000001',
+              lowPrice: 10,
+              highPrice: 20,
+              priceCurrency: 'USD',
+            },
+          })}</script>`,
+        ),
+      ),
+    ).toContain('etsy-href');
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'Product',
+            offers: {
+              '@type': 'AggregateOffer',
+              url: 'https://example.com/offer',
+            },
+          })}</script>`,
+        ),
+      ),
+    ).toContain('etsy-href');
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'Product',
+            offers: { url: 'https://example.com/offer' },
+          })}</script>`,
+        ),
+      ),
+    ).toContain('etsy-href');
+  });
+
+  it('fails off-site form actions that use backslashes', () => {
+    expect(
+      rulesOf(compliantPage('<form action="\\\\example.com\\collect"></form>')),
+    ).toContain('form-action');
+    expect(
+      rulesOf(
+        compliantPage(
+          '<button formaction="\\\\evil.example\\collect">Send</button>',
+        ),
+      ),
+    ).toContain('form-action');
+    expect(
+      rulesOf(
+        compliantPage('<form action="https:\\\\example.com\\collect"></form>'),
+      ),
+    ).toContain('form-action');
+    expect(
+      rulesOf(compliantPage('<form action="/\t/example.com"></form>')),
+    ).toContain('form-action');
+    expect(
+      rulesOf(
+        compliantPage('<button formaction="/\t/example.com">Send</button>'),
+      ),
+    ).toContain('form-action');
+  });
+
+  it('fails javascript: URLs after stripping control characters and leading whitespace', () => {
+    expect(
+      rulesOf(
+        compliantPage('<a href=" javascript:location.href=\'/mugs/\'">Go</a>'),
+      ),
+    ).toContain('script-location');
+    expect(
+      rulesOf(
+        compliantPage('<a href="java\tscript:location.href=\'/mugs/\'">Go</a>'),
+      ),
+    ).toContain('script-location');
+    expect(
+      rulesOf(
+        compliantPage('<a href="java\nscript:alert(1)">Go</a>'),
+      ),
+    ).toContain('script-location');
+    expect(
+      rulesOf(
+        compliantPage('<a href="\u0000javascript:alert(1)">Go</a>'),
+      ),
+    ).toContain('script-location');
+  });
+
+  it('fails worker Location or Refresh headers and _headers Refresh', () => {
+    expect(
+      scanRedirectConfig({
+        filename: '_worker.js',
+        contents:
+          'export default { fetch() { return new Response(null, { headers: { Location: "https://karaftart.etsy.com" } }); } }',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: 'worker.ts',
+        contents:
+          'const headers = new Headers();\nheaders.set("Location", "https://example.com");\nreturn new Response(null, { headers });',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: 'worker.js',
+        contents:
+          'export default { fetch() { return Response.redirect("https://karaftart.etsy.com", 302); } }',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: '_worker.js',
+        contents:
+          'export default { fetch() { return new Response("go", { headers: { Refresh: "0;url=https://example.com" } }); } }',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: '_headers',
+        contents: '/shop\n  Refresh: 0;url=https://example.com\n',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+  });
+
+  it('fails dynamic Worker redirect destinations and allows a same-origin relative literal', () => {
+    expect(
+      scanRedirectConfig({
+        filename: 'worker/index.ts',
+        contents: 'export default { fetch() { return Response.redirect("/mugs/"); } }',
+      }),
+    ).toEqual([]);
+    expect(
+      scanRedirectConfig({
+        filename: '_worker.js',
+        contents: 'export default { fetch() { return Response.redirect(target); } }',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: '_worker.js',
+        contents:
+          'export default { fetch() { return new Response(null, { headers: { Location: target } }); } }',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: 'worker.ts',
+        contents:
+          'const headers = new Headers();\nheaders.set("Location", env.SHOP_URL);\nreturn new Response(null, { headers });',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: 'functions/shop.ts',
+        contents:
+          'export function onRequest() { return new Response(null, { headers: { Location: `/shop` } }); }',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: 'src/worker.ts',
+        contents:
+          'const headers = new Headers([["Location", destination]]);\nreturn new Response(null, { headers });',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: 'worker.js',
+        contents:
+          'const headers = new Headers([["Location", "https://example.com"]]);\nreturn new Response(null, { headers });',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: '_headers',
+        contents: '/shop\n  Location: /mugs/\n',
+      }),
+    ).toEqual([]);
   });
 });
