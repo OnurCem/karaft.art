@@ -32,7 +32,7 @@ npm run generate:brand
 - `npm run test:dist` runs built-output tests against `dist/` after `npm run build`.
 - `npm run test:e2e` builds the site, then runs Playwright Chromium tests against `astro preview`. Install the browser once with `npx playwright install chromium`.
 - `npm run new-piece -- <listingId>` scaffolds `src/content/pieces/<slug>.md` from the local Etsy snapshot. It never calls the Etsy API, never overwrites an existing overlay, and leaves `careVerified: false`. Set `mature` by hand when needed. Set `careConfirmedBy: owner` and `careConfirmedAt` only after the owner confirms that piece's care claims.
-- `npm run generate:brand` rasterizes the interim SVG sources in `brand/` into the favicon set, web manifest, `robots.txt`, and default Open Graph image under `public/`. These marks are temporary until Karaft Art supplies the final logo. See `brand/README.md`.
+- `npm run generate:brand` copies the production logo, favicon, manifest, and default Open Graph assets from `brand/` into `public/`, and writes `robots.txt`. See `brand/README.md`.
 
 Copy `.env.example` to `.env` when you need Etsy API credentials. Keep real values out of git.
 

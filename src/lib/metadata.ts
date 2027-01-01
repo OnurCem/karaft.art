@@ -1,6 +1,6 @@
 import { SITE_NAME } from './site';
 
-/** Default Open Graph image generated from `brand/og-default.svg`. */
+/** Default Open Graph image published from `brand/og-default.png`. */
 export const DEFAULT_OG_IMAGE = '/og-default.png';
 
 /** Alt text specified for the default studio OG image. */

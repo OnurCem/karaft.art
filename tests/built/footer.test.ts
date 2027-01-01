@@ -97,6 +97,12 @@ describe('built footer', () => {
       expect(terms?.text.trim()).toBe('Terms');
       expect(privacy?.text.trim()).toBe('Privacy');
 
+      const footerLogo = footer?.querySelector('a.site-footer__logo');
+      expect(footerLogo?.getAttribute('href')).toBe('/');
+      expect(footerLogo?.getAttribute('aria-label')).toBe('Karaft Art home');
+      expect(footerLogo?.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+      expect(footerLogo?.innerHTML).toContain('fill="currentColor"');
+
       const shopLinks = footer?.querySelectorAll(`a[href="${ETSY_SHOP_URL}"]`) ?? [];
       expect(shopLinks.length).toBeGreaterThan(0);
       for (const link of footer?.querySelectorAll('a[href*="etsy.com"]') ?? []) {

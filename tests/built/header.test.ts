@@ -65,8 +65,14 @@ describe('built header and skip link', () => {
       const logo = header?.querySelector('a.site-header__logo');
       expect(logo?.getAttribute('href')).toBe('/');
       expect(logo?.getAttribute('aria-label')).toBe('Karaft Art home');
-      expect(logo?.text.trim()).toBe('Karaft Art');
+      const logoSvg = logo?.querySelector('svg');
+      expect(logoSvg, `${page} header logo is missing the inline SVG`).toBeTruthy();
+      expect(logoSvg?.getAttribute('aria-hidden')).toBe('true');
+      expect(logoSvg?.getAttribute('viewBox')).toBe('0 0 913.64 510.67');
+      expect(logo?.innerHTML).toContain('fill="currentColor"');
+      expect(logo?.text.trim()).toBe('');
       expect(header?.innerHTML).not.toMatch(/etsy.?logo/i);
+      expect(header?.innerHTML).not.toMatch(/>\s*Karaft Art\s*</);
 
       const desktopNav = header?.querySelector(
         'nav.site-header__desktop[aria-label="Primary"]',

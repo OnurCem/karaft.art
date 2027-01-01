@@ -426,8 +426,12 @@ if (!openFaq || !closedFaq) {
   }
 
   .sandbox-mobile-frame :global(.site-header__logo) {
+    --brand-logo-height: 24px;
     justify-self: auto;
-    font-size: 1.5rem;
+  }
+
+  .sandbox-mobile-frame :global(.brand-logo--header) {
+    --brand-logo-height: 24px;
   }
 
   .sandbox-mobile-frame :global(.site-header__desktop),

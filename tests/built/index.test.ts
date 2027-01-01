@@ -69,10 +69,14 @@ describe('built index page', () => {
     const root = parse(html);
 
     expect(root.querySelector('link[rel="icon"][href="/favicon.svg"]')).toBeTruthy();
+    expect(root.querySelector('link[rel="icon"][href="/favicon-16.png"]')).toBeTruthy();
     expect(root.querySelector('link[rel="icon"][href="/favicon-32.png"]')).toBeTruthy();
+    expect(root.querySelector('link[rel="icon"][href="/favicon-48.png"]')).toBeTruthy();
     expect(root.querySelector('link[rel="icon"][href="/favicon.ico"]')).toBeTruthy();
     expect(
-      root.querySelector('link[rel="apple-touch-icon"][href="/apple-touch-icon.png"]'),
+      root.querySelector(
+        'link[rel="apple-touch-icon"][href="/apple-touch-icon.png"][sizes="180x180"]',
+      ),
     ).toBeTruthy();
     expect(root.querySelector('link[rel="manifest"][href="/site.webmanifest"]')).toBeTruthy();
     expect(
@@ -82,6 +86,8 @@ describe('built index page', () => {
     const svg = readFileSync(join(distDir, 'favicon.svg'), 'utf8');
     expect(svg).toContain('#1F1D1A');
     expect(svg).toContain('#FAF8F5');
+    expect(svg).toContain('currentColor');
+    expect(svg).not.toContain('Interim typographic K');
     expect(svg).not.toMatch(/etsy/i);
     expect(svg).not.toMatch(/#f1641e/i);
 

@@ -1,4 +1,5 @@
 ---
+import BrandLogo from './BrandLogo.astro';
 import {
   currentNavId,
   ETSY_SHOP_URL,
@@ -32,7 +33,7 @@ const activeId = currentNavId(Astro.url.pathname, current);
 <header class:list={['site-header', preview ? 'site-header--preview' : '']}>
   <div class="site-header__bar">
     <a class="site-header__logo" href="/" aria-label="Karaft Art home">
-      Karaft Art
+      <BrandLogo size="header" />
     </a>
 
     <nav class="site-header__desktop" aria-label="Primary">
@@ -240,9 +241,13 @@ const activeId = currentNavId(Astro.url.pathname, current);
   }
 
   .site-header__logo {
-    font-family: var(--font-serif);
-    font-size: 1.5rem;
-    line-height: 1.2;
+    --brand-logo-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: var(--hit-area-min);
+    min-block-size: var(--hit-area-min);
+    padding: calc(var(--brand-logo-height) * 0.163);
     color: var(--color-text);
     text-decoration: none;
     width: fit-content;
@@ -432,8 +437,8 @@ const activeId = currentNavId(Astro.url.pathname, current);
     }
 
     .site-header__logo {
+      --brand-logo-height: 28px;
       justify-self: start;
-      font-size: 1.75rem;
     }
 
     .site-header__desktop {
