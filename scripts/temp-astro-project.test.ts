@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { cp, lstat, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,12 +13,13 @@ import {
 import type { EtsySnapshot } from '../src/lib/schemas/snapshot';
 import {
   astroDataStorePath,
-  linkNodeModulesWithIsolatedCaches,
+  copyTempAstroProject,
 } from './temp-astro-project';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const astroBin = path.join(repoRoot, 'node_modules/.bin/astro');
 const checkoutDataStore = astroDataStorePath(repoRoot);
+const checkoutAstroCacheDir = path.dirname(checkoutDataStore);
 const BUILD_TIMEOUT_MS = 120_000;
 const MUG_PAGE = 'pieces/speckled-latte-mug/index.html';
 
@@ -38,15 +39,7 @@ async function makeTempDir(prefix: string): Promise<string> {
 
 async function copyProject(prefix: string): Promise<string> {
   const dir = await makeTempDir(prefix);
-  await Promise.all([
-    cp(path.join(repoRoot, 'src'), path.join(dir, 'src'), { recursive: true }),
-    cp(path.join(repoRoot, 'data'), path.join(dir, 'data'), { recursive: true }),
-    cp(path.join(repoRoot, 'public'), path.join(dir, 'public'), { recursive: true }),
-    cp(path.join(repoRoot, 'astro.config.mjs'), path.join(dir, 'astro.config.mjs')),
-    cp(path.join(repoRoot, 'tsconfig.json'), path.join(dir, 'tsconfig.json')),
-    cp(path.join(repoRoot, 'package.json'), path.join(dir, 'package.json')),
-  ]);
-  await linkNodeModulesWithIsolatedCaches(repoRoot, dir);
+  await copyTempAstroProject(repoRoot, dir);
   return dir;
 }
 
@@ -155,7 +148,8 @@ describe('temp Astro project copies isolate the content data store', () => {
   it(
     'lets concurrent production builds keep separate catalogs and data stores',
     async () => {
-      const checkoutStoreBefore = existsSync(checkoutDataStore)
+      const checkoutStoreExisted = existsSync(checkoutDataStore);
+      const checkoutStoreBefore = checkoutStoreExisted
         ? readFileSync(checkoutDataStore)
         : null;
 
@@ -183,8 +177,16 @@ describe('temp Astro project copies isolate the content data store', () => {
       expect(existsSync(fullStore)).toBe(true);
       expect(existsSync(emptyStore)).toBe(true);
       expect(await realpath(fullStore)).not.toBe(await realpath(emptyStore));
-      expect(await realpath(fullStore)).not.toBe(await realpath(checkoutDataStore));
-      expect(await realpath(emptyStore)).not.toBe(await realpath(checkoutDataStore));
+      expect(await realpath(path.dirname(fullStore))).not.toBe(
+        path.resolve(checkoutAstroCacheDir),
+      );
+      expect(await realpath(path.dirname(emptyStore))).not.toBe(
+        path.resolve(checkoutAstroCacheDir),
+      );
+      if (checkoutStoreExisted) {
+        expect(await realpath(fullStore)).not.toBe(await realpath(checkoutDataStore));
+        expect(await realpath(emptyStore)).not.toBe(await realpath(checkoutDataStore));
+      }
 
       const fullStoreText = await readFile(fullStore, 'utf8');
       const emptyStoreText = await readFile(emptyStore, 'utf8');
@@ -194,6 +196,8 @@ describe('temp Astro project copies isolate the content data store', () => {
 
       if (checkoutStoreBefore) {
         expect(readFileSync(checkoutDataStore).equals(checkoutStoreBefore)).toBe(true);
+      } else {
+        expect(existsSync(checkoutDataStore)).toBe(false);
       }
 
       const fullPages = readdirSync(path.join(fullDir, 'dist/pieces'));
