@@ -42,3 +42,51 @@ jobs:
 
       - name: Run Playwright tests
         run: npm run test:e2e
+
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build fixture site
+        run: npm run build
+
+      - name: Resolve Chrome for Lighthouse
+        run: |
+          if command -v google-chrome >/dev/null 2>&1; then
+            chrome_path="$(command -v google-chrome)"
+          elif command -v google-chrome-stable >/dev/null 2>&1; then
+            chrome_path="$(command -v google-chrome-stable)"
+          else
+            echo "Chrome is required for Lighthouse CI" >&2
+            exit 1
+          fi
+          echo "CHROME_PATH=${chrome_path}" >> "$GITHUB_ENV"
+          "${chrome_path}" --version
+
+      - name: Run Lighthouse CI
+        run: npx lhci autorun
+
+      - name: Assert Lighthouse never requested Etsy hosts
+        if: always()
+        run: node scripts/assert-lighthouse-no-etsy.mjs
+
+      - name: Store Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-reports
+          path: |
+            .lighthouseci
+            lighthouse-reports
+          if-no-files-found: warn

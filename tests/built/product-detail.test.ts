@@ -191,6 +191,11 @@ describe('built product detail pages', () => {
     expect(root.querySelector('[data-media-gallery]')?.getAttribute('data-has-video')).toBe(
       'true',
     );
+    const firstGalleryImage = root.querySelector(
+      '[data-media-gallery] [data-gallery-panel="0"] img',
+    );
+    expect(firstGalleryImage?.getAttribute('loading')).toBe('eager');
+    expect(firstGalleryImage?.getAttribute('fetchpriority')).toBe('high');
     expect(root.querySelector('#story-heading')?.text.trim()).toBe('Story & feel');
     expect(root.querySelector('.product-page__story-body')?.text).toContain(
       'A rounded body settles into the palm',
