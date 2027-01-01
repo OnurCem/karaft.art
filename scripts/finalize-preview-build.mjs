@@ -61,6 +61,26 @@ function rewriteLegalHtml(directory) {
       .replace(
         /\b(?:[a-z0-9-]+\.)*(?:etsy\.com|etsystatic\.com|etsy\.me)\b/gi,
         'the Karaft Art Etsy shop',
+      )
+      .replace(
+        /Links from this site to (?:karaftart\.etsy\.com|the Karaft Art Etsy shop) are Etsy Share (?:&amp;|&) Save links; if you buy after following one, Etsy may refund part of its transaction fees to Karaft Art\./gi,
+        'This preview has no links to Etsy or Share &amp; Save.',
+      )
+      .replace(
+        /Catalog details such as titles, photos, prices, and availability come from the Karaft Art Etsy shop through Etsy(?:'|’|&#39;|&apos;|&#8217;|&#x2019;)s API; check the listing on Etsy for current information before you buy\./gi,
+        'Catalog details such as titles, photos, prices, and availability on this preview are synthetic sample data.',
+      )
+      .replace(
+        /Etsy records visits that arrive through this site(?:'|’|&#39;|&apos;|&#8217;|&#x2019;)s Share (?:&amp;|&) Save links\./gi,
+        'This preview has no Share &amp; Save links.',
+      )
+      .replace(
+        /Hosting provider: \[HOSTING PROVIDER PENDING\]\./gi,
+        'Hosting provider for this preview: GitHub Pages.',
+      )
+      .replace(
+        /in the Karaft Art shop at (?:\[https:\/\/karaftart\.etsy\.com\]\(https:\/\/karaftart\.etsy\.com\)|the Karaft Art Etsy shop)/gi,
+        'in the Karaft Art Etsy shop',
       );
     if (rewritten !== html) {
       writeFileSync(filePath, rewritten);

@@ -7,7 +7,12 @@ import {
   formatLegalDate,
   shouldShowLegalDraftNotice,
 } from '../lib/legal';
-import { isKaraftPreviewBuild, withBase } from '../lib/preview';
+import {
+  isKaraftPreviewBuild,
+  PREVIEW_LEGAL_NOTICE,
+  PREVIEW_LEGAL_NOTICE_LEAD,
+  withBase,
+} from '../lib/preview';
 import type { LegalApprovalStatus, LegalSlug } from '../lib/schemas/legal';
 
 interface Props {
@@ -57,6 +62,14 @@ const formattedDate = formatLegalDate(lastUpdated);
         showDraftNotice ? (
           <p class="legal-page__draft" data-legal-draft-notice>
             {LEGAL_DRAFT_NOTICE}
+          </p>
+        ) : null
+      }
+
+      {
+        previewBuild ? (
+          <p class="legal-page__preview-notice" data-preview-legal-notice>
+            <strong>{PREVIEW_LEGAL_NOTICE_LEAD}</strong> {PREVIEW_LEGAL_NOTICE}
           </p>
         ) : null
       }

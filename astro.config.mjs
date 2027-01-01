@@ -1,4 +1,5 @@
 // @ts-check
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import { INTERNAL_PAGE_ROUTES } from './src/lib/internal-pages.ts';
@@ -12,6 +13,46 @@ import {
 
 assertKaraftPreviewBuildMode();
 const previewBuild = isKaraftPreviewBuild();
+const previewLayoutPath = fileURLToPath(
+  new URL('./src/layouts/PreviewLayout.astro', import.meta.url),
+);
+
+/**
+ * Preview builds swap in PreviewLayout so banner and preview-only CSS never
+ * enter the default or production HTML.
+ * @returns {import('astro').AstroIntegration}
+ */
+function previewLayoutAlias() {
+  return {
+    name: 'karaft-preview-layout',
+    hooks: {
+      'astro:config:setup': ({ updateConfig }) => {
+        if (!previewBuild) {
+          return;
+        }
+        updateConfig({
+          vite: {
+            plugins: [
+              {
+                name: 'karaft-preview-layout-alias',
+                enforce: 'pre',
+                resolveId(source) {
+                  if (
+                    source === './BaseLayout.astro' ||
+                    source.endsWith('/BaseLayout.astro')
+                  ) {
+                    return previewLayoutPath;
+                  }
+                  return undefined;
+                },
+              },
+            ],
+          },
+        });
+      },
+    },
+  };
+}
 
 /**
  * Astro ignores pages whose path segments start with `_`, so temporary
@@ -53,6 +94,7 @@ export default defineConfig({
     inlineStylesheets: 'always',
   },
   integrations: [
+    previewLayoutAlias(),
     internalPages(),
     ...(previewBuild
       ? []

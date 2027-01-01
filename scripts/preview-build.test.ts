@@ -7,7 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'node-html-parser';
 import { afterEach, describe, expect, it } from 'vitest';
 import { scanPreviewBundleForEtsyUrls } from '../src/lib/etsy/preview-url-scan';
-import { PREVIEW_BANNER_TEXT, PREVIEW_ROBOTS_META } from '../src/lib/preview';
+import {
+  PREVIEW_BANNER_TEXT,
+  PREVIEW_LEGAL_NOTICE_TEXT,
+  PREVIEW_ROBOTS_META,
+} from '../src/lib/preview';
 import { ETSY_TRADEMARK_NOTICE } from '../src/lib/site';
 import { copyTempAstroProject } from './temp-astro-project';
 
@@ -194,6 +198,32 @@ describe('preview sample-data build', () => {
       expect(terms.querySelector('[data-legal-draft-notice]')?.text.trim()).toBe(
         'Draft — pending approval',
       );
+      expect(
+        terms.querySelector('[data-preview-legal-notice]')?.text.replace(/\s+/g, ' ').trim(),
+      ).toBe(PREVIEW_LEGAL_NOTICE_TEXT);
+      const privacyPage = parse(
+        readFileSync(path.join(result.outDir, 'privacy/index.html'), 'utf8'),
+      );
+      expect(
+        privacyPage.querySelector('[data-preview-legal-notice]')?.text.replace(/\s+/g, ' ').trim(),
+      ).toBe(PREVIEW_LEGAL_NOTICE_TEXT);
+      const termsProse = terms.querySelector('.legal-prose')?.text ?? '';
+      expect(termsProse).toContain('in the Karaft Art Etsy shop');
+      expect(termsProse).not.toContain('in the Karaft Art shop at the Karaft Art Etsy shop');
+      expect(termsProse).toContain('This preview has no links to Etsy or Share & Save.');
+      expect(termsProse).toContain(
+        'Catalog details such as titles, photos, prices, and availability on this preview are synthetic sample data.',
+      );
+      expect(termsProse).not.toContain('Share & Save links');
+      expect(termsProse).not.toContain("through Etsy's API");
+
+      const privacy = parse(
+        readFileSync(path.join(result.outDir, 'privacy/index.html'), 'utf8'),
+      );
+      const privacyProse = privacy.querySelector('.legal-prose')?.text ?? '';
+      expect(privacyProse).toContain('This preview has no Share & Save links.');
+      expect(privacyProse).toContain('Hosting provider for this preview: GitHub Pages.');
+      expect(privacyProse).not.toContain('[HOSTING PROVIDER PENDING]');
 
       const manifest = JSON.parse(
         readFileSync(path.join(result.outDir, 'site.webmanifest'), 'utf8'),

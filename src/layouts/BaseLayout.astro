@@ -2,7 +2,6 @@
 import '../styles/global.css';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
-import PreviewBanner from '../components/PreviewBanner.astro';
 import { absoluteSiteUrl, canonicalUrl } from '../lib/canonical-url';
 import {
   isKaraftPreviewBuild,
@@ -97,7 +96,6 @@ const ogImageUrl = absoluteSiteUrl(ogImage, Astro.site);
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
-    {preview ? <PreviewBanner /> : null}
     <slot name="header">
       <Header current={currentNav} />
     </slot>

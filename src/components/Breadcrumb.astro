@@ -1,12 +1,43 @@
 ---
 import type { BreadcrumbItem } from '../lib/breadcrumb';
-import { withBase } from '../lib/preview';
 
 interface Props {
   items: BreadcrumbItem[];
 }
 
 const { items } = Astro.props;
+
+/**
+ * Prefix preview paths without importing preview helpers. An extra import in
+ * this component changes production CSS order on Studio & Care.
+ */
+function withPreviewBase(pathname: string): string {
+  const preview =
+    process.env.KARAFT_PREVIEW === 'true' || process.env.KARAFT_PREVIEW === '1';
+  if (!preview) {
+    return pathname;
+  }
+
+  const prefix = '/karaft.art';
+  if (
+    pathname.startsWith('https://') ||
+    pathname.startsWith('http://') ||
+    pathname.startsWith('mailto:') ||
+    pathname.startsWith('#') ||
+    pathname.startsWith('//')
+  ) {
+    return pathname;
+  }
+
+  const withLeading = pathname.startsWith('/') ? pathname : `/${pathname}`;
+  if (withLeading === prefix || withLeading.startsWith(`${prefix}/`)) {
+    return withLeading;
+  }
+  if (withLeading === '/') {
+    return `${prefix}/`;
+  }
+  return `${prefix}${withLeading}`;
+}
 ---
 
 {
@@ -21,7 +52,7 @@ const { items } = Astro.props;
           return (
             <li class="breadcrumb__item">
               {isLink ? (
-                <a href={withBase(href)}>{item.name}</a>
+                <a href={withPreviewBase(href)}>{item.name}</a>
               ) : (
                 <span aria-current={isLast ? 'page' : undefined}>{item.name}</span>
               )}

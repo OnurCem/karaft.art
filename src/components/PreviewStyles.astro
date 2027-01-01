@@ -1,0 +1,39 @@
+---
+---
+
+<style is:global>
+  .site-header__shop--inert {
+    color: var(--color-muted);
+    cursor: default;
+  }
+
+  .site-footer__list span {
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 400;
+    text-decoration: none;
+    width: fit-content;
+  }
+
+  .button:disabled {
+    cursor: not-allowed;
+    opacity: 0.72;
+  }
+
+  .legal-page__preview-notice {
+    margin-block-start: var(--space-7);
+    padding: var(--space-4);
+    inline-size: min(100%, 68ch);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .legal-page__preview-notice + .legal-prose {
+    margin-block-start: var(--space-7);
+  }
+</style>

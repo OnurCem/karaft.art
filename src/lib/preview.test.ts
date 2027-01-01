@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PREVIEW_BANNER_TEXT,
   PREVIEW_BASE_PATH,
+  PREVIEW_LEGAL_NOTICE_TEXT,
   PREVIEW_ROBOTS_META,
   PREVIEW_ROBOTS_TXT,
   PREVIEW_SITE_URL,
@@ -66,6 +67,9 @@ describe('preview copy', () => {
     expect(PREVIEW_ROBOTS_TXT).toContain('Allow: /');
     expect(PREVIEW_ROBOTS_TXT).not.toContain('Sitemap:');
     expect(PREVIEW_ROBOTS_TXT).not.toMatch(/Disallow:/i);
+    expect(PREVIEW_LEGAL_NOTICE_TEXT).toBe(
+      "About this preview: This preview is hosted on GitHub Pages. It shows synthetic sample data, does not use data retrieved from Etsy's API, and has no links to Etsy or Share & Save. GitHub receives visitors' request data, such as IP addresses, to serve this preview. The draft text below describes the planned karaft.art website and applies to this preview only as corrected by this notice.",
+    );
   });
 
   it('turns legal Etsy links and hosts into inert shop labels', () => {
@@ -78,5 +82,24 @@ describe('preview copy', () => {
     const html =
       '<p>Visit <a href="https://karaftart.etsy.com">https://karaftart.etsy.com</a>.</p>';
     expect(rewritePreviewLegalHtml(html)).not.toMatch(/etsy\.com/i);
+  });
+
+  it('corrects preview-inaccurate legal statements without changing source files', () => {
+    const terms = rewritePreviewLegalMarkdown(
+      'Links from this site to karaftart.etsy.com are Etsy Share & Save links; if you buy after following one, Etsy may refund part of its transaction fees to Karaft Art.\n\nCatalog details such as titles, photos, prices, and availability come from the Karaft Art Etsy shop through Etsy\'s API; check the listing on Etsy for current information before you buy.',
+    );
+    expect(terms).toContain('This preview has no links to Etsy or Share & Save.');
+    expect(terms).toContain(
+      'Catalog details such as titles, photos, prices, and availability on this preview are synthetic sample data.',
+    );
+    expect(terms).not.toContain('Share & Save links');
+    expect(terms).not.toContain("Etsy's API");
+
+    const privacy = rewritePreviewLegalHtml(
+      '<p>Etsy records visits that arrive through this site&#39;s Share &amp; Save links.</p><p>Hosting provider: [HOSTING PROVIDER PENDING].</p>',
+    );
+    expect(privacy).toContain('This preview has no Share &amp; Save links.');
+    expect(privacy).toContain('Hosting provider for this preview: GitHub Pages.');
+    expect(privacy).not.toContain('[HOSTING PROVIDER PENDING]');
   });
 });

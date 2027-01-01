@@ -166,13 +166,14 @@ export function productJsonLd(input: ProductJsonLdInput): JsonLdProduct {
     '@type': 'Product',
     name: input.title,
     description: input.description,
+    url: input.url,
     brand: KARAFT_ORGANIZATION,
   };
 
   // Preview pages keep Product JSON-LD, but drop the page URL and every Offer
   // so no Etsy destination or purchasable offer is published.
-  if (!input.preview) {
-    product.url = input.url;
+  if (input.preview) {
+    delete product.url;
   }
 
   if (!input.mature && input.images.length > 0) {

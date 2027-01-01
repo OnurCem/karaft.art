@@ -3,7 +3,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'node-html-parser';
 import { describe, expect, it } from 'vitest';
-import { PREVIEW_BANNER_TEXT, PREVIEW_ROBOTS_META } from '../../src/lib/preview';
+import {
+  PREVIEW_BANNER_TEXT,
+  PREVIEW_LEGAL_NOTICE_TEXT,
+  PREVIEW_ROBOTS_META,
+} from '../../src/lib/preview';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const distDir = join(repoRoot, 'dist');
@@ -41,5 +45,16 @@ describe('default build stays out of preview mode', () => {
     const home = parse(readFileSync(join(distDir, 'index.html'), 'utf8'));
     expect(home.querySelector('meta[name="robots"]')).toBeNull();
     expect(home.querySelector('a[href="https://karaftart.etsy.com"]')).toBeTruthy();
+
+    for (const slug of ['terms', 'privacy'] as const) {
+      const legal = parse(readFileSync(join(distDir, `${slug}/index.html`), 'utf8'));
+      expect(legal.querySelector('[data-preview-legal-notice]')).toBeNull();
+      expect(legal.text).not.toContain(PREVIEW_LEGAL_NOTICE_TEXT);
+    }
+
+    const privacy = parse(readFileSync(join(distDir, 'privacy/index.html'), 'utf8'));
+    expect(privacy.querySelector('.legal-prose')?.text).toContain(
+      '[HOSTING PROVIDER PENDING]',
+    );
   });
 });
