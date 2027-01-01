@@ -66,7 +66,9 @@ export function createPieceOverlaySchema(piece?: string) {
       mature: z.boolean().default(false),
       imageRoles: z.record(digitIdSchema, imageRoleSchema).optional(),
       fulfillment: fulfillmentLabelSchema.optional(),
-      etsyShareSaveUrl: z.url().optional(),
+      // z.url() trims surrounding whitespace. Keep the raw string so a padded
+      // buy URL is rejected instead of silently accepted after trim.
+      etsyShareSaveUrl: z.string().optional(),
     })
     .strict()
     .superRefine((overlay, context) => {
@@ -81,7 +83,7 @@ export function createPieceOverlaySchema(piece?: string) {
         });
       }
 
-      if (overlay.etsyShareSaveUrl) {
+      if (overlay.etsyShareSaveUrl !== undefined) {
         const buyUrlError = overlayBuyUrlError({
           piece: piece ?? overlay.etsyListingId,
           listingId: overlay.etsyListingId,
