@@ -25,11 +25,6 @@ interface JsonLdOffer {
   url?: string;
 }
 
-interface JsonLdProduct {
-  '@type'?: string;
-  offers?: JsonLdOffer | JsonLdOffer[];
-}
-
 export interface PiecePageBuyLinkCheck {
   slug: string;
   html: string;
@@ -64,20 +59,88 @@ async function loadPublishedPieceBuyLinkSources(): Promise<
   }));
 }
 
-function offersFromProduct(product: JsonLdProduct): JsonLdOffer[] {
-  if (!product.offers) {
-    return [];
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function typeIncludes(value: unknown, typeName: string): boolean {
+  if (value === typeName) {
+    return true;
   }
-  return Array.isArray(product.offers) ? product.offers : [product.offers];
+  return Array.isArray(value) && value.includes(typeName);
+}
+
+function pushOffer(value: unknown, offers: JsonLdOffer[], seenOffers: Set<unknown>): void {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      pushOffer(item, offers, seenOffers);
+    }
+    return;
+  }
+  if (!isRecord(value) || seenOffers.has(value)) {
+    return;
+  }
+  seenOffers.add(value);
+  offers.push(value as JsonLdOffer);
 }
 
 /**
- * Assert Buy hrefs and JSON-LD Offer urls for one built piece page.
- * Purchasable status is taken from `availability` in the build's piece data.
+ * Collect every Offer in a JSON-LD document, including nested `offers`,
+ * arrays, and `@graph` nodes.
+ */
+export function collectJsonLdOffers(node: unknown): JsonLdOffer[] {
+  const offers: JsonLdOffer[] = [];
+  const seen = new Set<unknown>();
+  const seenOffers = new Set<unknown>();
+
+  function walk(value: unknown): void {
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        walk(item);
+      }
+      return;
+    }
+    if (!isRecord(value) || seen.has(value)) {
+      return;
+    }
+    seen.add(value);
+
+    if (typeIncludes(value['@type'], 'Offer')) {
+      pushOffer(value, offers, seenOffers);
+    }
+    if ('offers' in value) {
+      pushOffer(value.offers, offers, seenOffers);
+    }
+
+    for (const child of Object.values(value)) {
+      walk(child);
+    }
+  }
+
+  walk(node);
+  return offers;
+}
+
+/**
+ * Assert Buy hrefs, availability, and JSON-LD Offer urls for one built piece
+ * page. Expected availability comes from the build's merged piece data.
  */
 export function assertPiecePageBuyLinks(options: PiecePageBuyLinkCheck): void {
   const { slug, html, listingId, availability } = options;
   const root = parse(html);
+  const productPage = root.querySelector('[data-product-page]');
+  expect(productPage, `${slug} is missing [data-product-page]`).toBeTruthy();
+
+  const renderedAvailability = productPage?.getAttribute('data-availability');
+  expect(
+    renderedAvailability,
+    `${slug} is missing data-availability`,
+  ).toBeTruthy();
+  expect(
+    renderedAvailability,
+    `${slug} data-availability ${renderedAvailability} must equal merged availability ${availability}`,
+  ).toBe(availability);
+
   const purchasable = isPurchasable(availability);
   const buyLinks = root
     .querySelectorAll('a')
@@ -105,11 +168,8 @@ export function assertPiecePageBuyLinks(options: PiecePageBuyLinkCheck): void {
   for (const script of root.querySelectorAll(
     'script[type="application/ld+json"]',
   )) {
-    const parsed = JSON.parse(script.innerHTML) as JsonLdProduct;
-    if (parsed['@type'] !== 'Product') {
-      continue;
-    }
-    for (const offer of offersFromProduct(parsed)) {
+    const parsed: unknown = JSON.parse(script.innerHTML);
+    for (const offer of collectJsonLdOffers(parsed)) {
       const offerUrl = offer.url ?? '';
       expect(
         isKaraftCanonicalListingUrl(offerUrl),
@@ -123,13 +183,66 @@ export function assertPiecePageBuyLinks(options: PiecePageBuyLinkCheck): void {
   }
 }
 
-function stripBuyLinksAndAvailability(html: string): string {
-  return html
-    .replace(/\sdata-availability="[^"]*"/g, '')
-    .replace(/<a\b[^>]*>[\s\S]*?<\/a>/gi, (anchor) =>
-      /buy on etsy/i.test(anchor) ? '' : anchor,
-    );
+function stripAvailabilityAttribute(html: string): string {
+  return html.replace(/\sdata-availability="[^"]*"/g, '');
 }
+
+function setAvailabilityAttribute(html: string, value: string): string {
+  return html.replace(
+    /data-availability="[^"]*"/g,
+    `data-availability="${value}"`,
+  );
+}
+
+function stripBuyLinks(html: string): string {
+  return html.replace(/<a\b[^>]*>[\s\S]*?<\/a>/gi, (anchor) =>
+    /buy on etsy/i.test(anchor) ? '' : anchor,
+  );
+}
+
+async function loadPurchasablePiece(): Promise<PublishedPieceBuyLinkSource> {
+  const purchasable = (await loadPublishedPieceBuyLinkSources()).find((piece) =>
+    isPurchasable(piece.availability),
+  );
+  expect(purchasable, 'fixture build must publish a purchasable piece').toBeTruthy();
+  if (!purchasable) {
+    throw new Error('fixture build must publish a purchasable piece');
+  }
+  return purchasable;
+}
+
+function readPieceHtml(slug: string): string {
+  return readFileSync(join(piecesDistDir, slug, 'index.html'), 'utf8');
+}
+
+describe('JSON-LD Offer collection', () => {
+  it('finds Offer urls nested in arrays, offers, and @graph', () => {
+    const nested = collectJsonLdOffers({
+      '@graph': [
+        {
+          '@type': 'Product',
+          offers: [
+            {
+              '@type': 'Offer',
+              url: 'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+            },
+          ],
+        },
+        {
+          '@type': ['Product', 'IndividualProduct'],
+          offers: {
+            url: 'https://karaftart.etsy.com/listing/9000000002/umber-coffee-mug',
+          },
+        },
+      ],
+    });
+
+    expect(nested.map((offer) => offer.url)).toEqual([
+      'https://karaftart.etsy.com/listing/9000000001/speckled-latte-mug',
+      'https://karaftart.etsy.com/listing/9000000002/umber-coffee-mug',
+    ]);
+  });
+});
 
 describe('built buy links match each piece listing ID', () => {
   it('keeps every rendered Buy href and JSON-LD offer url on the page listing', async () => {
@@ -157,19 +270,68 @@ describe('built buy links match each piece listing ID', () => {
     }
   });
 
+  it('fails when only data-availability is removed from a purchasable page', async () => {
+    expect(existsSync(distDir), 'dist/ is missing; run npm run build').toBe(true);
+    const purchasable = await loadPurchasablePiece();
+    const mutated = stripAvailabilityAttribute(readPieceHtml(purchasable.slug));
+
+    expect(mutated).not.toMatch(/data-availability=/);
+    expect(mutated).toMatch(/Buy on Etsy/i);
+
+    expect(() =>
+      assertPiecePageBuyLinks({
+        slug: purchasable.slug,
+        html: mutated,
+        listingId: purchasable.listingId,
+        availability: purchasable.availability,
+      }),
+    ).toThrow(/missing data-availability/);
+  });
+
+  it('fails when data-availability is set to a wrong value on a purchasable page', async () => {
+    expect(existsSync(distDir), 'dist/ is missing; run npm run build').toBe(true);
+    const purchasable = await loadPurchasablePiece();
+    const mutated = setAvailabilityAttribute(
+      readPieceHtml(purchasable.slug),
+      'sold_out',
+    );
+
+    expect(mutated).toMatch(/data-availability="sold_out"/);
+
+    expect(() =>
+      assertPiecePageBuyLinks({
+        slug: purchasable.slug,
+        html: mutated,
+        listingId: purchasable.listingId,
+        availability: purchasable.availability,
+      }),
+    ).toThrow(/must equal merged availability/);
+  });
+
+  it('fails when only the Buy link is removed from a purchasable page', async () => {
+    expect(existsSync(distDir), 'dist/ is missing; run npm run build').toBe(true);
+    const purchasable = await loadPurchasablePiece();
+    const mutated = stripBuyLinks(readPieceHtml(purchasable.slug));
+
+    expect(mutated).toMatch(/data-availability=/);
+    expect(mutated).not.toMatch(/Buy on Etsy/i);
+
+    expect(() =>
+      assertPiecePageBuyLinks({
+        slug: purchasable.slug,
+        html: mutated,
+        listingId: purchasable.listingId,
+        availability: purchasable.availability,
+      }),
+    ).toThrow(/purchasable and must render a Buy link/);
+  });
+
   it('fails when a purchasable page loses both the Buy link and the availability attribute', async () => {
     expect(existsSync(distDir), 'dist/ is missing; run npm run build').toBe(true);
-    const purchasable = (await loadPublishedPieceBuyLinkSources()).find((piece) =>
-      isPurchasable(piece.availability),
+    const purchasable = await loadPurchasablePiece();
+    const mutated = stripBuyLinks(
+      stripAvailabilityAttribute(readPieceHtml(purchasable.slug)),
     );
-    expect(purchasable, 'fixture build must publish a purchasable piece').toBeTruthy();
-    if (!purchasable) {
-      return;
-    }
-
-    const htmlPath = join(piecesDistDir, purchasable.slug, 'index.html');
-    const html = readFileSync(htmlPath, 'utf8');
-    const mutated = stripBuyLinksAndAvailability(html);
 
     expect(mutated).not.toMatch(/data-availability=/);
     expect(mutated).not.toMatch(/Buy on Etsy/i);
@@ -181,6 +343,6 @@ describe('built buy links match each piece listing ID', () => {
         listingId: purchasable.listingId,
         availability: purchasable.availability,
       }),
-    ).toThrow(/purchasable and must render a Buy link/);
+    ).toThrow(/missing data-availability|purchasable and must render a Buy link/);
   });
 });

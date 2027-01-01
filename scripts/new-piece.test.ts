@@ -277,6 +277,14 @@ Existing overlay that already uses the slug derived from Synthetic Unlisted Cup.
       { label: 'trailing tab', url: `${clean}\t` },
       { label: 'leading newline', url: `\n${clean}` },
       { label: 'trailing newline', url: `${clean}\n` },
+      { label: 'leading NBSP', url: `\u00A0${clean}` },
+      { label: 'trailing NBSP', url: `${clean}\u00A0` },
+      { label: 'leading em space', url: `\u2003${clean}` },
+      { label: 'trailing em space', url: `${clean}\u2003` },
+      { label: 'leading narrow NBSP', url: `\u202F${clean}` },
+      { label: 'trailing narrow NBSP', url: `${clean}\u202F` },
+      { label: 'leading ideographic space', url: `\u3000${clean}` },
+      { label: 'trailing ideographic space', url: `${clean}\u3000` },
     ] as const;
 
     for (const testCase of cases) {

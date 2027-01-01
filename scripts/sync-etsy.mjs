@@ -478,7 +478,7 @@ export async function readOverlayListingIds(repoRoot) {
     ids.push(toDigitId(listingId));
 
     const shareSaveUrl = /** @type {{ etsyShareSaveUrl?: unknown }} */ (parsed).etsyShareSaveUrl;
-    if (shareSaveUrl != null && shareSaveUrl !== '') {
+    if (shareSaveUrl != null) {
       const overlayListingId = toDigitId(listingId);
       const buyLinkError = overlayBuyUrlError(filename, overlayListingId, shareSaveUrl);
       if (buyLinkError) {
