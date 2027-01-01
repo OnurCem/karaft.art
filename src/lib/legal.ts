@@ -7,6 +7,9 @@ export const CONTACT_EMAIL_PLACEHOLDER = '[CONTACT EMAIL PENDING]';
 /** Clearly marked placeholder until the owner supplies a legal name (LC-05). */
 export const LEGAL_NAME_PLACEHOLDER = '[LEGAL NAME PENDING]';
 
+/** Clearly marked placeholder until hosting is chosen (D5). */
+export const HOSTING_PROVIDER_PLACEHOLDER = '[HOSTING PROVIDER PENDING]';
+
 /**
  * Any bracketed token that contains PENDING, case-insensitive.
  * Catches the known placeholders and altered variants such as

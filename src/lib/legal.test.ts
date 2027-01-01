@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONTACT_EMAIL_PLACEHOLDER,
+  HOSTING_PROVIDER_PLACEHOLDER,
   LEGAL_NAME_PLACEHOLDER,
   assertLegalPage,
   findLegalPendingPlaceholders,
@@ -113,6 +114,18 @@ describe('legal page build gates', () => {
     ).toThrow(/LEGAL NAME PENDING/);
   });
 
+  it('fails production builds on the hosting-provider placeholder', () => {
+    expect(() =>
+      assertLegalPage(
+        {
+          ...filledPage,
+          body: `Hosting provider: ${HOSTING_PROVIDER_PLACEHOLDER}`,
+        },
+        { production: true },
+      ),
+    ).toThrow(/HOSTING PROVIDER PENDING/);
+  });
+
   it('fails production builds on altered bracketed PENDING variants', () => {
     expect(() =>
       assertLegalPage(
@@ -151,6 +164,12 @@ describe('legal page build gates', () => {
       shouldShowLegalDraftNotice({
         ...filledPage,
         body: LEGAL_NAME_PLACEHOLDER,
+      }),
+    ).toBe(true);
+    expect(
+      shouldShowLegalDraftNotice({
+        ...filledPage,
+        body: HOSTING_PROVIDER_PLACEHOLDER,
       }),
     ).toBe(true);
     expect(shouldShowLegalDraftNotice(filledPage)).toBe(false);

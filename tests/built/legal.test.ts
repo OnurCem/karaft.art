@@ -2,8 +2,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'node-html-parser';
+import { parse as parseYaml } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { LEGAL_DRAFT_NOTICE } from '../../src/lib/legal';
+import {
+  HOSTING_PROVIDER_PLACEHOLDER,
+  LEGAL_DRAFT_NOTICE,
+  shouldShowLegalDraftNotice,
+} from '../../src/lib/legal';
+import { legalSchema, type LegalSlug } from '../../src/lib/schemas/legal';
 import {
   APPROVED_CONTACT_EMAIL,
   APPROVED_LEGAL_NAME,
@@ -35,6 +41,23 @@ function readDistHtml(relativePath: string): string {
   return readFileSync(join(distDir, relativePath), 'utf8');
 }
 
+const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
+
+function loadLegalSource(slug: LegalSlug) {
+  const raw = readFileSync(
+    join(repoRoot, 'src/content/legal', `${slug}.md`),
+    'utf8',
+  );
+  const match = FRONTMATTER_PATTERN.exec(raw);
+  if (!match) {
+    throw new Error(`Legal ${slug}.md is missing YAML frontmatter.`);
+  }
+  return {
+    data: legalSchema.parse(parseYaml(match[1] ?? '')),
+    body: match[2] ?? '',
+  };
+}
+
 describe('built legal pages', () => {
   const htmlFiles = collectHtmlFiles(distDir);
 
@@ -54,15 +77,27 @@ describe('built legal pages', () => {
     );
   });
 
-  it('shows the last-updated line, draft notice, and breadcrumb on each legal page', () => {
-    for (const relativePath of ['terms/index.html', 'privacy/index.html']) {
-      const root = parse(readDistHtml(relativePath));
+  it('shows the last-updated line and breadcrumb, and the draft notice only while approval is pending', () => {
+    for (const slug of ['terms', 'privacy'] as const) {
+      const source = loadLegalSource(slug);
+      const root = parse(readDistHtml(`${slug}/index.html`));
       const time = root.querySelector('time[datetime]');
       expect(time?.getAttribute('datetime')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(root.text).toContain('Last updated');
-      expect(root.querySelector('[data-legal-draft-notice]')?.text.trim()).toBe(
-        LEGAL_DRAFT_NOTICE,
-      );
+
+      const expectDraft = shouldShowLegalDraftNotice({
+        slug,
+        body: source.body,
+        lastUpdated: source.data.lastUpdated,
+        approval: source.data.approval,
+      });
+      const draftNotice = root.querySelector('[data-legal-draft-notice]');
+      if (expectDraft) {
+        expect(draftNotice?.text.trim()).toBe(LEGAL_DRAFT_NOTICE);
+      } else {
+        expect(draftNotice).toBeNull();
+      }
+
       const breadcrumb = root.querySelector('nav[aria-label="Breadcrumb"]');
       expect(breadcrumb).toBeTruthy();
       expect(root.querySelector('article.legal-page nav[aria-label="Breadcrumb"]')).toBeNull();
@@ -88,16 +123,20 @@ describe('built legal pages', () => {
     }
   });
 
-  it('renders data controller, no-cookie, hosting and rights sections on Privacy', () => {
+  it('renders data controller, cookies, hosting and rights sections on Privacy', () => {
     const root = parse(readDistHtml('privacy/index.html'));
     const prose = root.querySelector('.legal-prose')?.text ?? '';
 
     expect(prose).toContain('data controller');
     expect(prose).toContain('does not set cookies');
     expect(prose).toContain('hosting provider');
-    expect(prose).toContain('not yet confirmed');
+    expect(prose).toContain(
+      HOSTING_PROVIDER_PLACEHOLDER.replace(/^\[|\]$/g, ''),
+    );
     expect(prose).toContain('KVKK');
     expect(prose).toContain('GDPR');
+    expect(prose).toContain('Turkish Personal Data Protection Board');
+    expect(prose).toContain('supervisory authority');
   });
 
   it('renders Provider and Contact sections on Terms with the disclaimer', () => {

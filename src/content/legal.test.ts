@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { LEGAL_SLUGS, legalSchema } from '../lib/schemas/legal';
+import { HOSTING_PROVIDER_PLACEHOLDER } from '../lib/legal';
 import {
   APPROVED_CONTACT_EMAIL,
   APPROVED_LEGAL_NAME,
@@ -85,6 +86,7 @@ describe('legal content', () => {
     expect(terms.body).toContain(
       'Etsy Share & Save links',
     );
+    expect(terms.body).toContain('part of its transaction fees');
     expect(terms.body).toContain(
       "come from the Karaft Art Etsy shop through Etsy's API",
     );
@@ -116,26 +118,44 @@ describe('legal content', () => {
       `${APPROVED_LEGAL_NAME}, is the data controller for karaft.art`,
     );
 
-    expect(privacy.body).toContain('## No cookies, analytics, or tracking');
+    expect(privacy.body).toContain('## Cookies, analytics, and tracking');
     expect(privacy.body).toContain('does not set cookies');
     expect(privacy.body).toContain('analytics, pixels, forms, accounts, or other tracking');
+    expect(privacy.body).toContain(
+      'The hosting provider may set cookies that are necessary to deliver and secure the site',
+    );
 
     expect(privacy.body).toContain('## Third-party services');
     expect(privacy.body).toContain("Etsy's and Instagram's own terms and privacy policies");
     expect(privacy.body).toContain("Share & Save links");
 
     expect(privacy.body).toContain('## Hosting');
+    expect(privacy.body).toContain(HOSTING_PROVIDER_PLACEHOLDER);
     expect(privacy.body).toContain(
-      'The hosting provider for karaft.art is not yet confirmed',
+      "data controller's legitimate interest",
     );
-    expect(privacy.body).toContain('legitimate interest');
+    expect(privacy.body).toContain('KVKK Art. 5(2)(f)');
+    expect(privacy.body).toContain('GDPR Art. 6(1)(f)');
+    expect(privacy.body).toContain('KVKK Art. 5(2)(c)');
+    expect(privacy.body).toContain('GDPR Art. 6(1)(b)');
     expect(privacy.body).toContain(APPROVED_CONTACT_EMAIL);
     expect(privacy.body).toContain('Google (Gmail)');
+    expect(privacy.body).toContain(
+      'Emails are kept until the enquiry is resolved and then deleted',
+    );
 
     expect(privacy.body).toContain('## Your rights');
-    expect(privacy.body).toContain('KVKK');
-    expect(privacy.body).toContain('Art. 11');
-    expect(privacy.body).toContain('GDPR');
+    expect(privacy.body).toContain('KVKK (Law No. 6698) Art. 11');
+    expect(privacy.body).toContain('to learn whether your personal data is processed');
+    expect(privacy.body).toContain('to request restriction of processing');
+    expect(privacy.body).toContain('to data portability');
+    expect(privacy.body).toContain('claim compensation for damage');
+    expect(privacy.body).toContain(
+      'Turkish Personal Data Protection Board (KVKK) under KVKK Art. 14',
+    );
+    expect(privacy.body).toContain(
+      'lodge a complaint with a data protection supervisory authority',
+    );
     expect(privacy.body).toContain(`contact [${APPROVED_CONTACT_EMAIL}]`);
 
     expect(privacy.body).not.toContain('## About this website');

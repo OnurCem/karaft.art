@@ -7,7 +7,7 @@ approval: pending
 
 karaft.art is a static showcase of handmade ceramics by Karaft Art, a studio in Izmir, Turkey. The site presents the studio's work and links to its pieces on Etsy. There is no cart, checkout, or on-site payment — purchases happen on Etsy, in the Karaft Art shop at [https://karaftart.etsy.com](https://karaftart.etsy.com), under Etsy's own terms.
 
-Links from this site to karaftart.etsy.com are Etsy Share & Save links; if you buy after following one, Etsy may refund part of its fees to Karaft Art.
+Links from this site to karaftart.etsy.com are Etsy Share & Save links; if you buy after following one, Etsy may refund part of its transaction fees to Karaft Art.
 
 Catalog details such as titles, photos, prices, and availability come from the Karaft Art Etsy shop through Etsy's API; check the listing on Etsy for current information before you buy.
 

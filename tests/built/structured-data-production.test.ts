@@ -8,6 +8,7 @@ import { parse } from 'node-html-parser';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   CONTACT_EMAIL_PLACEHOLDER,
+  HOSTING_PROVIDER_PLACEHOLDER,
   LEGAL_NAME_PLACEHOLDER,
 } from '../../src/lib/legal';
 
@@ -52,7 +53,8 @@ async function approveLegalCopy(projectDir: string): Promise<void> {
     const approved = original
       .replace('approval: pending', 'approval: approved')
       .replaceAll(CONTACT_EMAIL_PLACEHOLDER, 'studio@example.test')
-      .replaceAll(LEGAL_NAME_PLACEHOLDER, 'Karaft Art');
+      .replaceAll(LEGAL_NAME_PLACEHOLDER, 'Karaft Art')
+      .replaceAll(HOSTING_PROVIDER_PLACEHOLDER, 'Example Hosting');
     await writeFile(filePath, approved);
   }
 }
