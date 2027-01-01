@@ -54,8 +54,10 @@ export const REDIRECT_CONFIG_FILENAMES = [
   'astro.config.ts',
   'astro.config.js',
   '_worker.js',
+  '_worker.cjs',
   'worker.js',
   'worker.ts',
+  'worker.cjs',
 ] as const;
 
 const SHOP_HREFS = new Set([
@@ -84,6 +86,7 @@ const ORGANIZATION_TYPE_NAMES = new Set([
   'OnlineStore',
   'Store',
   'LocalBusiness',
+  'Corporation',
 ]);
 
 export interface ComplianceIssue {
@@ -801,12 +804,22 @@ function selectorTargetsClass(selector: string, className: string): boolean {
   return selector.split(',').some((part) => classPattern.test(part));
 }
 
-function selectorTargetsNotice(selector: string): boolean {
+function selectorTargetsId(selector: string, id: string): boolean {
+  const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const idPattern = new RegExp(`#${escaped}(?![A-Za-z0-9_-])`);
+  return selector.split(',').some((part) => idPattern.test(part));
+}
+
+function selectorTargetsNotice(
+  selector: string,
+  noticeId?: string | null,
+): boolean {
   return (
     selectorTargetsClass(selector, 'site-footer__notice') ||
     selector
       .split(',')
-      .some((part) => /\[data-etsy-trademark-notice(?:\s*=[^\]]+)?\]/.test(part))
+      .some((part) => /\[data-etsy-trademark-notice(?:\s*=[^\]]+)?\]/.test(part)) ||
+    Boolean(noticeId && selectorTargetsId(selector, noticeId))
   );
 }
 
@@ -816,9 +829,9 @@ function cssRuleBodies(css: string, className: string): string[] {
     .map((rule) => rule.body);
 }
 
-function noticeCssRuleBodies(css: string): string[] {
+function noticeCssRuleBodies(css: string, noticeId?: string | null): string[] {
   return extractCssRules(css)
-    .filter((rule) => selectorTargetsNotice(rule.selector))
+    .filter((rule) => selectorTargetsNotice(rule.selector, noticeId))
     .map((rule) => rule.body);
 }
 
@@ -833,6 +846,9 @@ function styleHides(style: string): boolean {
     return true;
   }
   if (/(?:^|;)\s*visibility\s*:\s*hidden\b/.test(normalized)) {
+    return true;
+  }
+  if (/(?:^|;)\s*content-visibility\s*:\s*hidden\b/.test(normalized)) {
     return true;
   }
   const opacity = declarationValue(normalized, 'opacity');
@@ -964,7 +980,7 @@ function scanFooter(
   }
 
   const footerRules = cssRuleBodies(css, 'site-footer');
-  const noticeRules = noticeCssRuleBodies(css);
+  const noticeRules = noticeCssRuleBodies(css, notice?.getAttribute('id'));
   if (footerRules.length === 0) {
     issues.push(
       issue('footer-notice', 'missing .site-footer rule for --color-surface', page),
@@ -1327,6 +1343,23 @@ function scanWorkerRedirectSource(
     }
   }
   for (const match of contents.matchAll(
+    /\[\s*(['"`])(?:set|append)\1\s*\]\s*\(\s*(['"`])Location\2\s*,\s*([^,\)]+)/gi,
+  )) {
+    if (match[3]) {
+      rejectDynamicOrExternalRedirect(filename, 'Location', match[3], issues);
+    }
+  }
+  for (const match of contents.matchAll(
+    /\[\s*(['"`])Location\1\s*\]\s*=\s*([^,;}\n]+)/gi,
+  )) {
+    if (match[2]) {
+      rejectDynamicOrExternalRedirect(filename, 'Location', match[2], issues);
+    }
+  }
+  if (/\{\s*(?:[^{}]*?,\s*)?Location\s*(?:,\s*[^{}]*?)?\}/.test(contents)) {
+    rejectDynamicOrExternalRedirect(filename, 'Location', 'Location', issues);
+  }
+  for (const match of contents.matchAll(
     /\[\s*(['"`])Location\1\s*,\s*([^\]\n]+)\]/gi,
   )) {
     if (match[2]) {
@@ -1374,7 +1407,7 @@ export function isHostingRedirectScanPath(relativePath: string): boolean {
   ) {
     return /\.(?:js|ts|mjs|cjs)$/.test(base);
   }
-  return /^src\/worker[^/]*\.(?:js|ts|mjs)$/.test(normalized);
+  return /^src\/worker[^/]*\.(?:js|ts|mjs|cjs)$/.test(normalized);
 }
 
 export function scanRedirectConfig(input: RedirectScanInput): ComplianceIssue[] {
@@ -1435,7 +1468,12 @@ export function scanRedirectConfig(input: RedirectScanInput): ComplianceIssue[] 
     scanJsonRedirects(withoutComments, filename, issues);
     return issues;
   }
-  if (base.endsWith('.js') || base.endsWith('.ts') || base.endsWith('.mjs')) {
+  if (
+    base.endsWith('.js') ||
+    base.endsWith('.ts') ||
+    base.endsWith('.mjs') ||
+    base.endsWith('.cjs')
+  ) {
     scanWorkerRedirectSource(contents, filename, issues);
     return issues;
   }

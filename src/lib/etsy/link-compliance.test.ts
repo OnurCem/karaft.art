@@ -4,6 +4,7 @@ import {
   formatComplianceIssues,
   isAllowedEtsyHref,
   isAllowedMailtoHref,
+  isHostingRedirectScanPath,
   scanHtmlForEtsyCompliance,
   scanRedirectConfig,
 } from './link-compliance';
@@ -732,5 +733,118 @@ describe('T-026b scanner hardening fixtures', () => {
         contents: '/shop\n  Location: /mugs/\n',
       }),
     ).toEqual([]);
+  });
+});
+
+describe('T-030 scanner hardening fixtures', () => {
+  it('fails Worker Location redirects set through bracket calls, shorthand, and assignment', () => {
+    expect(
+      scanRedirectConfig({
+        filename: '_worker.js',
+        contents:
+          'const headers = new Headers();\nheaders[\'set\'](\'Location\', \'https://example.com\');\nreturn new Response(null, { headers });',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: 'worker.ts',
+        contents:
+          'const headers = new Headers();\nheaders["append"]("Location", env.SHOP_URL);\nreturn new Response(null, { headers });',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: '_worker.js',
+        contents:
+          'const Location = env.TARGET;\nexport default { fetch() { return new Response(null, { headers: { Location } }); } }',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: 'worker.js',
+        contents:
+          'const headers = new Headers();\nheaders[\'Location\'] = \'https://karaftart.etsy.com\';\nreturn new Response(null, { headers });',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: '_worker.js',
+        contents:
+          'const headers = new Headers();\nheaders[\'Location\'] = \'/mugs/\';\nreturn new Response(null, { headers });',
+      }),
+    ).toEqual([]);
+  });
+
+  it('routes .cjs Worker files to the Worker scanner', () => {
+    expect(isHostingRedirectScanPath('src/worker.cjs')).toBe(true);
+    expect(isHostingRedirectScanPath('worker/index.cjs')).toBe(true);
+    expect(
+      scanRedirectConfig({
+        filename: 'worker.cjs',
+        contents:
+          'module.exports = { fetch() { return new Response(null, { headers: { Location: "https://example.com" } }); } };',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+    expect(
+      scanRedirectConfig({
+        filename: 'functions/shop.cjs',
+        contents:
+          'const headers = new Headers();\nheaders.set("Location", "https://karaftart.etsy.com");\nmodule.exports = { onRequest() { return new Response(null, { headers }); } };',
+      }).map((issue) => issue.rule),
+    ).toContain('hosting-redirect');
+  });
+
+  it('fails Corporation sameAs entries that are not the Etsy shop or allowlisted', () => {
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'Corporation',
+            sameAs: ['https://www.instagram.com/karaftart/'],
+          })}</script>`,
+        ),
+      ),
+    ).toContain('json-ld');
+    expect(
+      rulesOf(
+        compliantPage(
+          `<script type="application/ld+json">${JSON.stringify({
+            '@type': 'Corporation',
+            sameAs: [SHOP],
+          })}</script>`,
+        ),
+      ),
+    ).not.toContain('json-ld');
+  });
+
+  it('fails a notice hidden by content-visibility or an id selector rule', () => {
+    expect(
+      rulesOf(compliantPage(), {
+        css: `
+          ${COMPLIANT_CSS}
+          .site-footer__notice { content-visibility: hidden; }
+        `,
+      }),
+    ).toContain('footer-notice');
+    const html = compliantPage().replace(
+      'data-etsy-trademark-notice>',
+      'id="etsy-trademark-notice" data-etsy-trademark-notice>',
+    );
+    expect(
+      rulesOf(html, {
+        css: `
+          ${COMPLIANT_CSS}
+          #etsy-trademark-notice { display: none; }
+        `,
+      }),
+    ).toContain('footer-notice');
+    expect(
+      rulesOf(
+        compliantPage().replace(
+          'data-etsy-trademark-notice>',
+          'style="content-visibility:hidden" data-etsy-trademark-notice>',
+        ),
+      ),
+    ).toContain('footer-notice');
   });
 });

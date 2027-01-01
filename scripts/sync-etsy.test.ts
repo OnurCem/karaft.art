@@ -1210,6 +1210,21 @@ describe('T-007b sync hardening', () => {
       /Piece piece-9000000101 \(listing 9000000101\).*etsyShareSaveUrl is missing or not a usable URL/,
     );
   });
+
+  it('rejects an explicit null overlay buy URL and names the piece', async () => {
+    const repoRoot = await makeRepo({ overlayIds: ['9000000101'] });
+    await writeFile(
+      path.join(repoRoot, 'src/content/pieces/piece-9000000101.md'),
+      `---\netsyListingId: "9000000101"\ncategory: mugs\netsyShareSaveUrl: null\n---\n\nSynthetic overlay.\n`,
+      'utf8',
+    );
+    const listing = makeListing({ listing_id: 9000000101 });
+    await expect(
+      runMockedSync(repoRoot, { discovered: [listing], batch: [listing] }),
+    ).rejects.toThrow(
+      /Piece piece-9000000101 \(listing 9000000101\).*etsyShareSaveUrl is missing or not a usable URL/,
+    );
+  });
 });
 
 describe('T-007b round 2 swap recovery and validation', () => {

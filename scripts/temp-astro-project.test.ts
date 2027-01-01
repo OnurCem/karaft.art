@@ -205,4 +205,20 @@ describe('temp Astro project copies isolate the content data store', () => {
     },
     BUILD_TIMEOUT_MS * 2,
   );
+
+  it('is used by the three production test files instead of duplicated copy code', () => {
+    const productionTests = [
+      'scripts/production-build.test.ts',
+      'scripts/production-compliance-scan.test.ts',
+      'tests/built/structured-data-production.test.ts',
+    ];
+    for (const relativePath of productionTests) {
+      const source = readFileSync(path.join(repoRoot, relativePath), 'utf8');
+      expect(source, relativePath).toContain('copyTempAstroProject');
+      expect(source, relativePath).not.toContain(
+        "cp(path.join(repoRoot, 'src'), path.join(dir, 'src'), { recursive: true })",
+      );
+      expect(source, relativePath).not.toContain('linkNodeModulesWithIsolatedCaches');
+    }
+  });
 });
