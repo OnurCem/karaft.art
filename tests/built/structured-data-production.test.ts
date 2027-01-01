@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,7 @@ import {
   HOSTING_PROVIDER_PLACEHOLDER,
   LEGAL_NAME_PLACEHOLDER,
 } from '../../src/lib/legal';
+import { linkNodeModulesWithIsolatedCaches } from '../../scripts/temp-astro-project';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const astroBin = path.join(repoRoot, 'node_modules/.bin/astro');
@@ -42,7 +43,7 @@ async function copyProject(): Promise<string> {
     cp(path.join(repoRoot, 'tsconfig.json'), path.join(dir, 'tsconfig.json')),
     cp(path.join(repoRoot, 'package.json'), path.join(dir, 'package.json')),
   ]);
-  await symlink(path.join(repoRoot, 'node_modules'), path.join(dir, 'node_modules'));
+  await linkNodeModulesWithIsolatedCaches(repoRoot, dir);
   return dir;
 }
 
