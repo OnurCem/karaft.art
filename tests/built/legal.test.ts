@@ -4,7 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'node-html-parser';
 import { describe, expect, it } from 'vitest';
 import { LEGAL_DRAFT_NOTICE } from '../../src/lib/legal';
-import { ETSY_TRADEMARK_NOTICE, SITE_LOCATION_LINE } from '../../src/lib/site';
+import {
+  APPROVED_CONTACT_EMAIL,
+  APPROVED_LEGAL_NAME,
+  ETSY_TRADEMARK_NOTICE,
+  SITE_LOCATION_LINE,
+} from '../../src/lib/site';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const distDir = join(repoRoot, 'dist');
@@ -62,9 +67,55 @@ describe('built legal pages', () => {
       expect(breadcrumb).toBeTruthy();
       expect(root.querySelector('article.legal-page nav[aria-label="Breadcrumb"]')).toBeNull();
       expect(root.querySelectorAll('.legal-prose h2').length).toBeGreaterThan(0);
-      expect(root.querySelector('.legal-prose')?.text).toContain(
-        ETSY_TRADEMARK_NOTICE,
-      );
+    }
+  });
+
+  it('renders the Etsy trademark notice in the footer, not duplicated in the legal prose', () => {
+    for (const relativePath of ['terms/index.html', 'privacy/index.html']) {
+      const root = parse(readDistHtml(relativePath));
+      const footer = root.querySelector('footer');
+      const notice = footer?.querySelector('[data-etsy-trademark-notice]');
+      expect(notice?.text.trim()).toBe(ETSY_TRADEMARK_NOTICE);
+    }
+  });
+
+  it('renders the legal name and contact email on both pages', () => {
+    for (const relativePath of ['terms/index.html', 'privacy/index.html']) {
+      const root = parse(readDistHtml(relativePath));
+      const prose = root.querySelector('.legal-prose')?.text ?? '';
+      expect(prose).toContain(APPROVED_LEGAL_NAME);
+      expect(prose).toContain(APPROVED_CONTACT_EMAIL);
+    }
+  });
+
+  it('renders data controller, no-cookie, hosting and rights sections on Privacy', () => {
+    const root = parse(readDistHtml('privacy/index.html'));
+    const prose = root.querySelector('.legal-prose')?.text ?? '';
+
+    expect(prose).toContain('data controller');
+    expect(prose).toContain('does not set cookies');
+    expect(prose).toContain('hosting provider');
+    expect(prose).toContain('not yet confirmed');
+    expect(prose).toContain('KVKK');
+    expect(prose).toContain('GDPR');
+  });
+
+  it('renders Provider and Contact sections on Terms with the disclaimer', () => {
+    const root = parse(readDistHtml('terms/index.html'));
+    const prose = root.querySelector('.legal-prose')?.text ?? '';
+
+    expect(prose).toContain('Provider');
+    expect(prose).toContain('DISCLAIMER');
+    expect(prose).toContain(APPROVED_LEGAL_NAME);
+    expect(prose).toContain('Contact');
+    expect(prose).toContain(APPROVED_CONTACT_EMAIL);
+  });
+
+  it('contains no PENDING contact or legal-name placeholders', () => {
+    for (const relativePath of ['terms/index.html', 'privacy/index.html']) {
+      const html = readDistHtml(relativePath);
+      expect(html).not.toContain('[CONTACT EMAIL PENDING]');
+      expect(html).not.toContain('[LEGAL NAME PENDING]');
     }
   });
 

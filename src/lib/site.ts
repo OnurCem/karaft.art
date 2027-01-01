@@ -19,8 +19,13 @@ export const SITE_TAGLINE = 'Handmade ceramics from Izmir, Turkey.';
 export const SITE_LOCATION_LINE = 'Karaft Art · Izmir, Turkey';
 
 /**
- * Approved contact address for mailto links. Empty until Onur supplies a
- * monitored address (C-05). The Etsy link scanner allows mailto only for
- * this exact address.
+ * Approved contact address for mailto links (C-05). The Etsy link scanner
+ * allows mailto only for this exact address.
  */
-export const APPROVED_CONTACT_EMAIL = '';
+export const APPROVED_CONTACT_EMAIL = 'karaft.art@gmail.com';
+
+/**
+ * Legal name used in the Terms disclaimer and as Privacy data controller.
+ * Matches the Etsy shop owner's name plus the trading name.
+ */
+export const APPROVED_LEGAL_NAME = 'Nazlı Şenel, trading as Karaft Art';
