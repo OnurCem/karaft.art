@@ -236,18 +236,17 @@ const activeId = currentNavId(Astro.url.pathname, current);
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
-    min-block-size: 72px;
+    min-block-size: 64px;
     padding-inline: var(--gutter);
   }
 
   .site-header__logo {
-    --brand-logo-height: 24px;
+    --brand-logo-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-inline-size: var(--hit-area-min);
     min-block-size: var(--hit-area-min);
-    padding: calc(var(--brand-logo-height) * 0.163);
     color: var(--color-text);
     text-decoration: none;
     width: fit-content;
@@ -433,11 +432,9 @@ const activeId = currentNavId(Astro.url.pathname, current);
     .site-header__bar {
       display: grid;
       grid-template-columns: 1fr auto 1fr;
-      min-block-size: 80px;
     }
 
     .site-header__logo {
-      --brand-logo-height: 28px;
       justify-self: start;
     }
 
@@ -453,6 +450,16 @@ const activeId = currentNavId(Astro.url.pathname, current);
 
     .site-header__mobile {
       display: none;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .site-header__bar {
+      min-block-size: 72px;
+    }
+
+    .site-header__logo {
+      --brand-logo-height: 52px;
     }
   }
 </style>
