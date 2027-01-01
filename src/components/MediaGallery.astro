@@ -59,7 +59,8 @@ const videoMime = activeVideo ? videoMimeType(activeVideo.localPath) : 'video/mp
                   height={item.height}
                   fit="contain"
                   loading={item.index === 0 ? 'eager' : 'lazy'}
-                  decoding="async"
+                  fetchpriority={item.index === 0 ? 'high' : undefined}
+                  decoding={item.index === 0 ? 'sync' : 'async'}
                 />
               ) : (
                 <>

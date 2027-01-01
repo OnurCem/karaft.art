@@ -39,6 +39,8 @@ export default defineConfig({
   trailingSlash: 'always',
   build: {
     format: 'directory',
+    // Inline CSS so first paint does not wait on extra stylesheet requests.
+    inlineStylesheets: 'always',
   },
   integrations: [
     internalPages(),

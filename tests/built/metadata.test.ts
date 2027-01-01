@@ -68,6 +68,19 @@ function sitemapXml(): string {
 describe('built metadata, sitemap, robots, and icons', () => {
   const htmlFiles = collectHtmlFiles(distDir);
 
+  it('sets a mobile viewport with initial-scale on every page', () => {
+    expect(htmlFiles.length).toBeGreaterThan(0);
+
+    for (const filePath of htmlFiles) {
+      const relativePath = relative(distDir, filePath);
+      const root = parse(readFileSync(filePath, 'utf8'));
+      expect(
+        root.querySelector('meta[name="viewport"]')?.getAttribute('content'),
+        `${relativePath} viewport`,
+      ).toBe('width=device-width, initial-scale=1');
+    }
+  });
+
   it('gives every page exactly one H1 and a unique title and description', () => {
     expect(htmlFiles.length).toBeGreaterThan(0);
 
